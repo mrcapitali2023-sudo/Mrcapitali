@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="author" content="Mrcapitali">
+  <title>Mrcapitali | فرم محرمانه سرمایه‌گذاری</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="form-page">
+  <header class="form-header">
+    <div class="brand-row">
+      <img src="/assets/brand-logo" alt="Mrcapitali" class="brand-logo">
+      <div>
+        <h1>Mrcapitali</h1>
+        <p>دستیار مدیریت دارایی | فرم محرمانه شناخت سرمایه‌گذار و ریسک‌سنجی</p>
+      </div>
+    </div>
+    <div class="privacy-chip">🔒 اطلاعات شما محرمانه ثبت می‌شود و فقط برای مشاور شما ارسال می‌گردد</div>
+  </header>
+
+  <main class="form-shell">
+    <div id="loading" class="card narrow center-text">در حال بارگذاری…</div>
+
+    <div id="invalid" class="card narrow center-text hidden">
+      <h2 class="title">لینک نامعتبر است</h2>
+      <p class="muted">این لینک پرسش‌نامه فعال نیست یا بازنشانی شده است. لطفاً لینک جدید را از مشاور خود بگیرید.</p>
+    </div>
+
+    <section id="form-area" class="hidden">
+      <ol class="steps steps-3" aria-label="مراحل فرم">
+        <li class="step active" id="step-ind-1">
+          <span class="step-num">۱</span>
+          <span><span class="step-name">اطلاعات فردی و مالی</span><span class="step-sub">برای سنجش ظرفیت مالی و شرایط شما</span></span>
+        </li>
+        <li class="step" id="step-ind-2">
+          <span class="step-num">۲</span>
+          <span><span class="step-name">تست روان‌شناختی اول</span><span class="step-sub">۱۳ پرسش استاندارد گریبل-لیتون (۱۹۹۹)</span></span>
+        </li>
+        <li class="step" id="step-ind-3">
+          <span class="step-num">۳</span>
+          <span><span class="step-name">تست روان‌شناختی دوم</span><span class="step-sub">۶ پرسش رفتاری DOSPERT (۲۰۰۲)</span></span>
+        </li>
+      </ol>
+
+      <form id="investor-form" novalidate autocomplete="off">
+        <!-- STEP 1 -->
+        <div id="step-1" class="section-card">
+          <div class="section-head">
+            <h2>بخش اول: اطلاعات فردی و مالی</h2>
+            <p>این اطلاعات برای سنجش «ظرفیت مالی تحمل ریسک» و طراحی سبد متناسب با شرایط شما استفاده می‌شود. لطفاً همه موارد را با دقت تکمیل کنید.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="name">نام و نام خانوادگی <span class="req">*</span></label>
+            <input class="input" type="text" id="name" name="name" maxlength="80" placeholder="مثلاً: علی رضایی" autocomplete="name">
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <span class="label">شغل <span class="req">*</span></span>
+              <div class="pill-group" role="radiogroup" aria-label="شغل">
+                <label class="pill"><input type="radio" name="job" value="employee"><span>کارمند</span></label>
+                <label class="pill"><input type="radio" name="job" value="homemaker"><span>خانه‌دار</span></label>
+                <label class="pill"><input type="radio" name="job" value="self"><span>آزاد</span></label>
+                <label class="pill"><input type="radio" name="job" value="other"><span>سایر</span></label>
+              </div>
+              <div id="job-other-wrap" class="hidden" style="margin-top:8px">
+                <input class="input" type="text" id="job-other" name="jobOther" maxlength="60" placeholder="شغل خود را کوتاه بنویسید">
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="label">تاریخ تولد <span class="req">*</span></span>
+              <div class="row-3">
+                <select class="input" id="birth-year" name="birthYear" aria-label="سال تولد"><option value="">سال</option></select>
+                <select class="input" id="birth-month" name="birthMonth" aria-label="ماه تولد"><option value="">ماه</option></select>
+                <select class="input" id="birth-day" name="birthDay" aria-label="روز تولد"><option value="">روز</option></select>
+              </div>
+              <p class="hint" id="age-preview">تاریخ تولد را از فهرست انتخاب کنید (تقویم شمسی).</p>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label class="label" for="total-capital">میزان کل سرمایه (دارایی) شما <span class="req">*</span></label>
+              <div class="money-input">
+                <input class="input ltr" type="text" inputmode="numeric" id="total-capital" name="totalCapital" placeholder="1,000,000,000">
+                <span class="unit">تومان</span>
+              </div>
+              <p class="hint">مجموع دارایی‌های شما (نقد، ملک، خودرو، سرمایه‌گذاری‌ها و …) به تومان.</p>
+            </div>
+            <div class="field">
+              <label class="label" for="invest-amount">مبلغ مورد نظر برای سرمایه‌گذاری <span class="req">*</span></label>
+              <div class="money-input">
+                <input class="input ltr" type="text" inputmode="numeric" id="invest-amount" name="investAmount" placeholder="200,000,000">
+                <span class="unit">تومان</span>
+              </div>
+              <p class="hint">این مبلغ نباید از کل سرمایه شما بیشتر باشد.</p>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <span class="label">آیا مالک محل سکونت (خانه) هستید؟ <span class="req">*</span></span>
+              <div class="pill-group" role="radiogroup" aria-label="مالکیت مسکن">
+                <label class="pill"><input type="radio" name="isHomeowner" value="true"><span>بله، مالک هستم</span></label>
+                <label class="pill"><input type="radio" name="isHomeowner" value="false"><span>خیر</span></label>
+              </div>
+            </div>
+            <div class="field">
+              <span class="label">هدف از سرمایه‌گذاری <span class="req">*</span></span>
+              <div class="pill-group" role="radiogroup" aria-label="هدف سرمایه‌گذاری">
+                <label class="pill"><input type="radio" name="goal" value="growth"><span>رشد اصل سرمایه</span></label>
+                <label class="pill"><input type="radio" name="goal" value="retirement"><span>بازنشستگی</span></label>
+                <label class="pill"><input type="radio" name="goal" value="children"><span>آینده فرزندان</span></label>
+                <label class="pill"><input type="radio" name="goal" value="other"><span>سایر</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" id="goal-desc-wrap">
+            <label class="label" for="goal-desc">توضیح کوتاه درباره هدف سرمایه‌گذاری <span class="muted small" id="goal-desc-req"></span></label>
+            <textarea class="input" id="goal-desc" name="goalDesc" maxlength="600" placeholder="مثلاً: پس‌انداز برای خرید خانه در ۵ سال آینده، یا تأمین هزینه تحصیل فرزند"></textarea>
+          </div>
+
+          <div class="field">
+            <span class="label">دید سرمایه‌گذاری (افق زمانی) <span class="req">*</span></span>
+            <div class="radio-cards" role="radiogroup" aria-label="افق سرمایه‌گذاری">
+              <label class="radio-card">
+                <input type="radio" name="horizon" value="short">
+                <span class="rc-body"><span class="rc-title">کوتاه‌مدت</span><span class="rc-sub">۳ تا ۶ ماه</span></span>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="horizon" value="mid">
+                <span class="rc-body"><span class="rc-title">میان‌مدت</span><span class="rc-sub">۶ ماه تا ۱ سال</span></span>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="horizon" value="long">
+                <span class="rc-body"><span class="rc-title">بلندمدت</span><span class="rc-sub">بیش از ۲ سال</span></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">تا چند درصد سرمایه ضرر کند، ادامه سرمایه‌گذاری کاملاً متوقف شود؟ <span class="req">*</span></span>
+            <div class="pill-group" role="radiogroup" aria-label="حداکثر تحمل ضرر">
+              <label class="pill"><input type="radio" name="maxLoss" value="10"><span>۱۰٪</span></label>
+              <label class="pill"><input type="radio" name="maxLoss" value="15"><span>۱۵٪</span></label>
+              <label class="pill"><input type="radio" name="maxLoss" value="20"><span>۲۰٪</span></label>
+              <label class="pill"><input type="radio" name="maxLoss" value="25"><span>۲۵٪</span></label>
+              <label class="pill"><input type="radio" name="maxLoss" value="30"><span>۳۰٪</span></label>
+              <label class="pill"><input type="radio" name="maxLoss" value="35"><span>۳۵٪</span></label>
+            </div>
+            <p class="hint">این عدد «سقف ضرر قابل پذیرش» شماست و مبنای تعیین حداکثر سهم دارایی‌های پرریسک در سبد قرار می‌گیرد.</p>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label class="label" for="contact-phone">شماره تلفن تماس <span class="req">*</span></label>
+              <input class="input ltr" type="tel" id="contact-phone" name="contactPhone" maxlength="20" placeholder="09xxxxxxxxx" autocomplete="tel">
+              <p class="hint">برای هماهنگی و اعلام نتیجه با شما.</p>
+            </div>
+            <div class="field">
+              <label class="label" for="contact-email">نشانی ایمیل <span class="muted small">(اختیاری)</span></label>
+              <input class="input ltr" type="email" id="contact-email" name="contactEmail" maxlength="120" placeholder="name@example.com" autocomplete="email">
+              <p class="hint">برای ارسال گزارش نهایی در صورت تمایل.</p>
+            </div>
+          </div>
+
+          <div class="hp" aria-hidden="true">
+            <label>وب‌سایت<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div id="step-2" class="section-card hidden">
+          <div class="section-head">
+            <h2>بخش دوم: تست روان‌شناختی اول — گریبل-لیتون</h2>
+            <p>۱۳ پرسش استاندارد Grable &amp; Lytton (1999) برای سنجش «تحمل ریسک روان‌شناختی». گزینه‌ای را انتخاب کنید که بیشترین شباهت را به شرایط و رفتار واقعی شما دارد. مبالغ ذکرشده متناسب با ایران (تومان) تنظیم شده‌اند.</p>
+          </div>
+
+          <div class="q-counter">
+            <span>پاسخ داده‌شده: <span id="answered-count">۰</span> از ۱۳</span>
+            <span class="muted small">بدون پاسخ درست یا غلط؛ صداقت پاسخ‌ها مهم‌ترین عامل است</span>
+          </div>
+
+          <div id="questions" class="questions"></div>
+        </div>
+
+        <!-- STEP 3 -->
+        <div id="step-3" class="section-card hidden">
+          <div class="section-head">
+            <h2>بخش سوم: تست روان‌شناختی دوم — DOSPERT</h2>
+            <p>۶ پرسش استاندارد مقیاس رفتاری ریسک‌پذیری مالی DOSPERT (Weber, Blais &amp; Betz, 2002) که «احتمال انجام رفتارهای مالی ریسکی» را می‌سنجد. ترکیب این دو آزمون، دقت ارزیابی را بالا می‌برد. پرسش‌ها جنبه علمی دارند و پاسخ شما محرمانه می‌ماند.</p>
+          </div>
+
+          <div class="q-counter">
+            <span>پاسخ داده‌شده: <span id="dospert-answered-count">۰</span> از ۶</span>
+            <span class="muted small">در هر پرسش یکی از پنج گزینه را انتخاب کنید</span>
+          </div>
+
+          <div id="dospert-questions" class="questions"></div>
+
+          <label class="consent-box" for="consent">
+            <input type="checkbox" id="consent" name="consent">
+            <span class="consent-text">
+              <strong>تمام اطلاعات فوق مورد تایید کاربر میباشد.</strong>
+              <span>کاربر تایید میکند که فرم پرسشنامه و تست را به دقت و با کمال صداقت بدون کم و کاستی پر کرده است.</span>
+              <span>در صورت هرگونه اشتباه و عدم صداقت، تمام مسئولیت سرمایه‌گذاری به عهده شخص سرمایه‌گذار میباشد.</span>
+              <span class="small muted">تحلیل و سبد پیشنهادی توسط Mrcapitali و مشاور شما به صورت محرمانه تهیه می‌شود.</span>
+            </span>
+          </label>
+        </div>
+
+        <div id="form-error" class="alert alert-danger hidden" role="alert"></div>
+
+        <div class="step-actions">
+          <button type="button" id="prev-btn" class="btn btn-ghost hidden">مرحله قبل</button>
+          <button type="button" id="next-btn" class="btn btn-primary">مرحله بعد: تست روان‌شناختی اول</button>
+          <button type="submit" id="submit-btn" class="btn btn-primary hidden">ثبت فرم و مشاهده نتیجه</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- RESULT -->
+    <section id="result-area" class="hidden">
+      <div class="card result-card">
+        <div class="result-check" aria-hidden="true">✓</div>
+        <h2>فرم شما با موفقیت ثبت شد</h2>
+        <p class="muted">پاسخ‌های شما به صورت محرمانه برای مشاور ارسال شد. نتیجه کامل و پیشنهاد سبد فقط برای مشاور قابل مشاهده است.</p>
+        <p class="result-ref">کد پیگیری: <span id="result-ref"></span></p>
+      </div>
+
+      <div class="card result-section">
+        <h3 class="result-h3">اطلاعات فردی شما</h3>
+        <div class="kv-grid" id="result-personal"></div>
+      </div>
+
+      <div class="card result-section">
+        <h3 class="result-h3">نتیجه تست روان‌شناختی (به درصد)</h3>
+        <div class="result-ring band-moderate" id="result-ring">
+          <div class="result-inner"><span id="result-score">۵</span><small>از ۱۰</small></div>
+        </div>
+        <div class="result-band" id="result-band">متعادل</div>
+        <p class="result-desc muted" id="result-desc"></p>
+        <div class="psych-bars" id="result-bars"></div>
+        <div class="result-note">این نتیجه فقط میزان ریسک‌پذیری شما را نشان می‌دهد. پاسخ‌های شما به صورت محرمانه برای مشاور ارسال شد و پیشنهاد سبد سرمایه‌گذاری پس از بررسی، به شما اعلام می‌شود.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="form-footer">
+    <div class="footer-brand">© Mrcapitali — کلیه حقوق محفوظ است.</div>
+    این فرم صرفاً برای شناخت سرمایه‌گذار و ارزیابی ریسک است و به معنی توصیه به خرید یا فروش هیچ دارایی نیست. سرمایه‌گذاری در بازارهای مالی ریسک از دست دادن بخشی یا تمام سرمایه را دارد.
+  </footer>
+
+  <script type="module" src="/assets/form.js"></script>
+</body>
+</html>
