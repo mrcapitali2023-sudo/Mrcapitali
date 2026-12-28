@@ -737,7 +737,7 @@ async function handle(req) {
     if (!body) return json({ error: 'درخواست نامعتبر است.' }, 400);
     const result = await auth.attemptLogin(clientIp(req), body.password);
     if (!result.ok) return json({ error: result.error }, result.status);
-    return json({ ok: true }, 200, { 'Set-Cookie': auth.buildSessionCookie(req) });
+    return json({ ok: true }, 200, { 'Set-Cookie': await auth.buildSessionCookie(req) });
   }
 
   if (pathname === '/api/admin/logout' && method === 'POST') {
