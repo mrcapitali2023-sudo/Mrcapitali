@@ -176,19 +176,24 @@ async function initSchema() {
     ensureColumn('submissions', 'report_emailed_at', 'report_emailed_at TEXT');
     ensureColumn('invites', 'device_hash', 'device_hash TEXT');
   }
-  // Seed core markets (idempotent).
+  // Seed core markets (idempotent). Core market rows follow the code definitions:
+  // when a core market's name/risk/description changes in code, the stored row is updated on boot.
   const now = new Date().toISOString();
   for (const m of CORE_MARKETS) {
     const maxWeight = m.id === 'crypto' ? 10 : m.id === 'metals' ? 15 : 100;
     if (usePg) {
       await pool.query(
         `INSERT INTO markets (id, name, kind, risk_level, max_weight, description, enabled_default, created_at)
-         VALUES ($1,$2,'core',$3,$4,$5,1,$6) ON CONFLICT (id) DO NOTHING`,
+         VALUES ($1,$2,'core',$3,$4,$5,1,$6)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, risk_level = EXCLUDED.risk_level, description = EXCLUDED.description
+         WHERE markets.kind = 'core'`,
         [m.id, m.name, m.riskLevel, maxWeight, m.description, now],
       );
     } else {
-      sqliteDb.query(`INSERT OR IGNORE INTO markets (id, name, kind, risk_level, max_weight, description, enabled_default, created_at)
-        VALUES (?, ?, 'core', ?, ?, ?, 1, ?)`).run(m.id, m.name, m.riskLevel, maxWeight, m.description, now);
+      sqliteDb.query(`INSERT INTO markets (id, name, kind, risk_level, max_weight, description, enabled_default, created_at)
+        VALUES (?, ?, 'core', ?, ?, ?, 1, ?)
+        ON CONFLICT (id) DO UPDATE SET name = excluded.name, risk_level = excluded.risk_level, description = excluded.description
+        WHERE markets.kind = 'core'`).run(m.id, m.name, m.riskLevel, maxWeight, m.description, now);
     }
   }
 }
