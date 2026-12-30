@@ -16,7 +16,7 @@ import { createAuth, COOKIE_NAME } from './auth.js';
 import { validateSubmission, toInt, MAX_AMOUNT } from './validate.js';
 import { computeRiskAssessment } from './core/risk.js';
 import { ALL_SUB_IDS, isValidSubId, subLabel } from './core/markets.js';
-import { TEST_VERSION, GL_VERSION, DOSPERT_VERSION } from './core/riskTest.js';
+import { TEST_VERSION, GL_VERSION, DOSPERT_VERSION, ARAB_VERSION } from './core/riskTest.js';
 import { resolvePortfolio } from './portfolio.js';
 import {
   isLlmConfigured, llmInfo, runAnalysisForSubmission, enqueueAnalysis, notifyTelegram,
@@ -653,7 +653,7 @@ async function handle(req) {
         advisorName: process.env.ADVISOR_NAME || '',
         brand: BRAND,
         testVersion: TEST_VERSION,
-        tests: { gl: GL_VERSION, dospert: DOSPERT_VERSION },
+        tests: { gl: GL_VERSION, dospert: DOSPERT_VERSION, arab: ARAB_VERSION },
       });
     }
     if (isSubmit && method === 'POST') {
@@ -697,6 +697,7 @@ async function handle(req) {
       const pct = (n) => Math.max(0, Math.min(100, Math.round((Number(n) || 0) * 10)));
       const glN = st2.gl?.normalized ?? st2.normalized ?? 1;
       const dosN = st2.dospert?.normalized ?? 1;
+      const arabN = st2.arab?.normalized ?? 1;
       const combN = st2.normalized ?? 1;
       return json({
         ok: true,
@@ -715,6 +716,7 @@ async function handle(req) {
         psych: {
           glPercent: pct(glN),
           dospertPercent: pct(dosN),
+          arabPercent: pct(arabN),
           combinedPercent: pct(combN),
           riskPercent: Math.max(1, Math.min(100, Math.round((Number(assessment.riskScore) || 1) * 10))),
           capacityPercent: pct(st1.score ?? 1),

@@ -1,6 +1,6 @@
 // Server-side plain-text report builder (used for emailing the report to the investor).
 
-import { GL_QUESTIONS, DOSPERT_QUESTIONS } from './core/riskTest.js';
+import { GL_QUESTIONS, DOSPERT_QUESTIONS, ARAB_QUESTIONS } from './core/riskTest.js';
 import { formatPercent, formatToman, formatDecimal, toFaDigits } from './core/format.js';
 
 export function buildReportText(detail) {
@@ -10,6 +10,7 @@ export function buildReportText(detail) {
   const s2 = a.stage2 || {};
   const gl = s2.gl || s2;
   const dospert = s2.dospert || null;
+  const arab = s2.arab || null;
   const alloc = detail.portfolio;
   const ai = detail.ai;
   const lines = [];
@@ -23,10 +24,13 @@ export function buildReportText(detail) {
   lines.push('بخش اول: میزان ریسک و خصوصیات ریسک');
   lines.push(`• نمره ریسک نهایی: ${toFaDigits(a.riskScore)} از ۱۰ — ${a.band.label}`);
   lines.push(`• مرحله ۱ ظرفیت مالی: ${formatDecimal(a.stage1.score, 1)} از ۱۰`);
-  lines.push(`• مرحله ۲ تحمل روان‌شناختی (ترکیب دو آزمون): ${formatDecimal(s2.normalized, 1)} از ۱۰`);
+  lines.push(`• مرحله ۲ تحمل روان‌شناختی (ترکیب سه آزمون): ${formatDecimal(s2.normalized, 1)} از ۱۰`);
   lines.push(`  - آزمون اول گریبل-لیتون (۱۳ گویه): خام ${toFaDigits(gl.raw)} از ${toFaDigits(gl.max)} — ${gl.bandLabel} (${formatDecimal(gl.normalized, 1)} از ۱۰)`);
   if (dospert) {
     lines.push(`  - آزمون دوم DOSPERT (۶ گویه مالی): خام ${toFaDigits(dospert.raw)} از ${toFaDigits(dospert.max)} — ${dospert.bandLabel} (${formatDecimal(dospert.normalized, 1)} از ۱۰)`);
+  }
+  if (arab) {
+    lines.push(`  - آزمون سوم ARAB (۱۲ گویه سناریومحور): خام ${toFaDigits(arab.raw)} از ${toFaDigits(arab.max)} — ${arab.bandLabel} (${formatDecimal(arab.normalized, 1)} از ۱۰)`);
   }
   if (s2.compositeRule) lines.push(`• روش ترکیب آزمون‌های روان‌شناختی: ${s2.compositeRule}`);
   lines.push(`• روش ترکیب دو مرحله: ${a.combine.rule}${a.combine.horizonCap !== null ? ` (سقف افق: ${toFaDigits(a.combine.horizonCap)} از ۱۰)` : ''}`);
@@ -58,6 +62,15 @@ export function buildReportText(detail) {
     lines.push('پاسخ‌های خام آزمون دوم (DOSPERT ۶ گویه مالی):');
     for (const q of DOSPERT_QUESTIONS) {
       const det = (dospert.detail || []).find((x) => x.id === q.id);
+      const opt = q.options.find((o) => o.key === det?.answer);
+      lines.push(`${toFaDigits(q.id)}. ${q.text} → ${opt?.text || '—'} (${toFaDigits(det?.points ?? 0)} از ${toFaDigits(det?.maxPoints ?? 0)})`);
+    }
+  }
+  if (arab) {
+    lines.push('');
+    lines.push('پاسخ‌های خام آزمون سوم (ARAB ۱۲ گویه سناریومحور):');
+    for (const q of ARAB_QUESTIONS) {
+      const det = (arab.detail || []).find((x) => x.id === q.id);
       const opt = q.options.find((o) => o.key === det?.answer);
       lines.push(`${toFaDigits(q.id)}. ${q.text} → ${opt?.text || '—'} (${toFaDigits(det?.points ?? 0)} از ${toFaDigits(det?.maxPoints ?? 0)})`);
     }

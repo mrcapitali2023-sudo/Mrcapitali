@@ -20,7 +20,7 @@ function llmConfig() {
     model,
     riskModel: (process.env.AI_RISK_MODEL || model).trim(),
     portfolioModel: (process.env.AI_PORTFOLIO_MODEL || model).trim(),
-    timeoutMs: Math.max(5000, Number(process.env.LLM_TIMEOUT_MS) || 60000),
+    timeoutMs: Math.max(5000, Number(process.env.LLM_TIMEOUT_MS) || 120000),
     configured: Boolean(apiKey && model),
   };
 }

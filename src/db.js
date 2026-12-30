@@ -18,6 +18,9 @@ if (usePg) {
   pool = new Pool({
     connectionString: DATABASE_URL,
     ssl: DATABASE_URL.includes('sslmode=disable') ? false : { rejectUnauthorized: false },
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
   });
 } else {
   const { Database } = await import('bun:sqlite');
@@ -411,7 +414,7 @@ export async function insertSubmission(s) {
 export async function listSubmissionSummaries() {
   if (usePg) {
     const r = await pool.query(`SELECT id, ref, name, created_at, invest_amount, risk_score, ai_status, assessment, contact_email, contact_phone, invite_label, locked
-      FROM submissions ORDER BY created_at DESC, id DESC`);
+      FROM submissions ORDER BY created_at DESC, id DESC LIMIT 1000`);
     return r.rows.map((row) => {
       const a = parseJson(row.assessment, {});
       return {
@@ -425,7 +428,7 @@ export async function listSubmissionSummaries() {
     });
   }
   const rows = sqliteDb.query(`SELECT id, ref, name, created_at, invest_amount, risk_score, ai_status, assessment, contact_email, contact_phone, invite_label, locked
-    FROM submissions ORDER BY created_at DESC, id DESC`).all();
+    FROM submissions ORDER BY created_at DESC, id DESC LIMIT 1000`).all();
   return rows.map((row) => {
     const a = parseJson(row.assessment, {});
     return {

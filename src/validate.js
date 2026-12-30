@@ -1,6 +1,6 @@
 // Server-side validation of investor submissions.
 
-import { GL_QUESTIONS, DOSPERT_QUESTIONS } from './core/riskTest.js';
+import { GL_QUESTIONS, DOSPERT_QUESTIONS, ARAB_QUESTIONS } from './core/riskTest.js';
 import { GOAL_OPTIONS, HORIZON_OPTIONS, JOB_OPTIONS, LOSS_OPTIONS } from './core/risk.js';
 import { ageFromJalali, isValidJalaliDate, todayJalali } from './core/jalaali.js';
 
@@ -105,6 +105,16 @@ export function validateSubmission(body, { now = new Date() } = {}) {
   }
   if (missingDospert > 0) errors.push(`به همه سوالات تست دوم ریسک (DOSPERT) پاسخ دهید (${missingDospert} سوال بی‌پاسخ است).`);
 
+  const arabAnswers = {};
+  const rawArab = b.arabAnswers && typeof b.arabAnswers === 'object' ? b.arabAnswers : {};
+  let missingArab = 0;
+  for (const q of ARAB_QUESTIONS) {
+    const ans = rawArab[String(q.id)] ?? rawArab[q.id];
+    if (q.options.some((o) => o.key === ans)) arabAnswers[String(q.id)] = ans;
+    else missingArab += 1;
+  }
+  if (missingArab > 0) errors.push(`به همه سوالات تست سوم ریسک (ARAB) پاسخ دهید (${missingArab} سوال بی‌پاسخ است).`);
+
   // Contact phone is required; email is optional.
   const contactPhone = cleanText(toLatinDigits(b.contactPhone ?? ''), 30).replace(/[^\d+\-\s()]/g, '');
   if (!contactPhone) errors.push('شماره تلفن تماس را وارد کنید.');
@@ -136,6 +146,7 @@ export function validateSubmission(body, { now = new Date() } = {}) {
       maxLoss,
       glAnswers,
       dospertAnswers,
+      arabAnswers,
       contactPhone,
       contactEmail,
       consent: true,
