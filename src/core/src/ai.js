@@ -20,7 +20,7 @@ function llmConfig() {
     model,
     riskModel: (process.env.AI_RISK_MODEL || model).trim(),
     portfolioModel: (process.env.AI_PORTFOLIO_MODEL || model).trim(),
-    timeoutMs: Math.max(5000, Number(process.env.LLM_TIMEOUT_MS) || 60000),
+    timeoutMs: Math.max(5000, Number(process.env.LLM_TIMEOUT_MS) || 120000),
     configured: Boolean(apiKey && model),
   };
 }
@@ -222,9 +222,15 @@ async function chatCompletion(cfg, model, messages) {
     signal: AbortSignal.timeout(cfg.timeoutMs),
   });
 
-  let res = await call({ model, messages, temperature: 0.3, max_tokens: 1500 });
+  let res = await call({
+    model,
+    messages,
+    temperature: 0.3,
+    max_tokens: 3000,
+    response_format: { type: 'json_object' },
+  });
   if (res.status === 400) {
-    // Some newer models reject temperature / max_tokens; retry with the minimal payload.
+    // Some newer models reject temperature / max_tokens / response_format; retry with the minimal payload.
     const firstText = await res.text().catch(() => '');
     res = await call({ model, messages });
     if (!res.ok) {
@@ -247,14 +253,97 @@ async function chatCompletion(cfg, model, messages) {
   return content;
 }
 
+// Escape raw control characters that appear inside JSON strings (some LLMs emit raw newlines).
+function escapeRawControlCharsInStrings(s) {
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) {
+        esc = false;
+        out += ch;
+        continue;
+      }
+      if (ch === '\\') {
+        esc = true;
+        out += ch;
+        continue;
+      }
+      if (ch === '"') {
+        inStr = false;
+        out += ch;
+        continue;
+      }
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') { out += '\\r'; continue; }
+      if (ch === '\t') { out += '\\t'; continue; }
+      out += ch;
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  return out;
+}
+
+// Extract the first balanced {...} block, respecting strings and escapes.
+function firstBalancedObject(s) {
+  const start = s.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return s.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
 export function parseJsonLoose(text) {
-  let t = String(text || '').trim();
+  let t = String(text || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .trim();
   const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence) t = fence[1].trim();
+  // Strip wrapping single quotes / smart quotes if the model wrapped the JSON.
+  if (t.length > 1 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('\u2018') && t.endsWith('\u2019')))) {
+    t = t.slice(1, -1).trim();
+  }
+  const candidates = [];
+  const balanced = firstBalancedObject(t);
+  if (balanced) candidates.push(balanced);
   const start = t.indexOf('{');
   const end = t.lastIndexOf('}');
-  if (start >= 0 && end > start) t = t.slice(start, end + 1);
-  return JSON.parse(t);
+  if (start >= 0 && end > start) candidates.push(t.slice(start, end + 1));
+  candidates.push(t);
+
+  let lastErr = null;
+  for (const c of candidates) {
+    const fixed = escapeRawControlCharsInStrings(c).replace(/,\s*([}\]])/g, '$1');
+    for (const v of [c, fixed]) {
+      try {
+        return JSON.parse(v);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+  }
+  throw lastErr || new Error('پاسخ مدل JSON معتبر نبود.');
 }
 
 const asText = (v, maxLen = 5000) => (typeof v === 'string' ? v.trim().slice(0, maxLen) : '');
@@ -373,13 +462,23 @@ async function callAiAnalysis({ assessment, allocation, cfg }) {
     { role: 'system', content: PSYCH_SYSTEM },
     { role: 'user', content: `داده‌های سرمایه‌گذار (JSON):\n${JSON.stringify(buildPsychPayload({ assessment }))}` },
   ]);
-  const psych = parseJsonLoose(psychRaw);
+  let psych;
+  try {
+    psych = parseJsonLoose(psychRaw);
+  } catch (err) {
+    throw new Error(`تحلیل روان‌شناختی: ${err.message} | شروع پاسخ: ${String(psychRaw).slice(0, 200)}`);
+  }
 
   const pfRaw = await chatCompletion(cfg, cfg.portfolioModel, [
     { role: 'system', content: PORTFOLIO_SYSTEM },
     { role: 'user', content: `داده‌های پرتفولیو (JSON):\n${JSON.stringify(buildPortfolioPayload({ assessment, allocation }))}` },
   ]);
-  const pf = parseJsonLoose(pfRaw);
+  let pf;
+  try {
+    pf = parseJsonLoose(pfRaw);
+  } catch (err) {
+    throw new Error(`تحلیل سبد: ${err.message} | شروع پاسخ: ${String(pfRaw).slice(0, 200)}`);
+  }
 
   const allocation_notes = (Array.isArray(pf?.allocation_notes) ? pf.allocation_notes : [])
     .filter((n) => n && typeof n === 'object')

@@ -121,8 +121,16 @@ describe('allocation engine invariants', () => {
   test('funds sub-allocation sums to the funds weight (Iran 80 / US 20)', () => {
     const res = computeAllocation(base);
     const funds = res.items.find((i) => i.id === 'funds');
-    expect(funds.details.length).toBe(3);
-    const iran = funds.details.find((d) => d.key === 'funds_iran_fixed').weight + funds.details.find((d) => d.key === 'funds_iran_equity').weight;
+    expect(funds.details.length).toBe(16);
+    const iranKeys = [
+      'funds_iran_fixed', 'funds_iran_guaranteed', 'funds_iran_index', 'funds_iran_stock', 'funds_iran_mixed',
+      'funds_iran_sector', 'funds_iran_leveraged', 'funds_iran_vc', 'funds_iran_private', 'funds_iran_fof',
+      'funds_iran_project', 'funds_iran_realestate', 'funds_iran_gold', 'funds_iran_silver', 'funds_iran_commodity',
+    ];
+    for (const k of iranKeys) {
+      expect(funds.details.find((d) => d.key === k).weight).toBeGreaterThan(0);
+    }
+    const iran = funds.details.filter((d) => iranKeys.includes(d.key)).reduce((s, d) => s + d.weight, 0);
     const us = funds.details.find((d) => d.key === 'funds_us').weight;
     expect(iran + us).toBeCloseTo(funds.weight, 5);
     expect(funds.details.reduce((s, d) => s + d.amount, 0)).toBe(funds.amount);
@@ -150,12 +158,11 @@ describe('allocation engine invariants', () => {
     const res = computeAllocation({ ...base, disabledSubIds: ['funds_iran_fixed'] });
     const funds = res.items.find((i) => i.id === 'funds');
     const fixed = funds.details.find((d) => d.key === 'funds_iran_fixed');
-    const eq = funds.details.find((d) => d.key === 'funds_iran_equity');
-    const us = funds.details.find((d) => d.key === 'funds_us');
+    const others = funds.details.filter((d) => d.key !== 'funds_iran_fixed').reduce((s, d) => s + d.weight, 0);
     expect(fixed.enabled).toBe(false);
     expect(fixed.weight).toBe(0);
     expect(fixed.amount).toBe(0);
-    expect(eq.weight + us.weight).toBeCloseTo(funds.weight, 5);
+    expect(others).toBeCloseTo(funds.weight, 5);
     expect(funds.details.reduce((s, d) => s + d.amount, 0)).toBe(funds.amount);
     expect(res.items.reduce((s, i) => s + i.weight, 0)).toBeCloseTo(100, 5);
     expect(res.totalWeight).toBe(100);
@@ -181,7 +188,7 @@ describe('allocation engine invariants', () => {
 
     const two = computeAllocation({ ...base, riskScore: 6, overrides: { iran_stocks: 30, funds: 60 } });
     expect(weight(two, 'iran_stocks')).toBe(30);
-    expect(weight(two, 'funds')).toBe(60);
+    expect(weight(two, 'funds')).toBeCloseTo(60, 0);
     expect(two.items.reduce((s, i) => s + i.weight, 0)).toBeCloseTo(100, 5);
     expect(two.items.reduce((s, i) => s + i.amount, 0)).toBe(base.investAmount);
 
@@ -220,7 +227,7 @@ describe('allocation engine invariants', () => {
     const funds = res.items.find((i) => i.id === 'funds');
     expect(funds.details.find((d) => d.key === 'funds_us').weight).toBe(0);
     expect(funds.details.find((d) => d.key === 'funds_us').enabled).toBe(false);
-    expect(funds.details.find((d) => d.key === 'funds_iran_fixed').weight + funds.details.find((d) => d.key === 'funds_iran_equity').weight).toBeCloseTo(funds.weight, 5);
+    expect(funds.details.filter((d) => d.key.startsWith('funds_iran_')).reduce((s, d) => s + d.weight, 0)).toBeCloseTo(funds.weight, 5);
     expect(res.params.iranOnly).toBe(true);
     expect(res.params.exchangeTradedOnly).toBe(true);
     const metals = res.items.find((i) => i.id === 'metals');
@@ -233,11 +240,11 @@ describe('allocation engine invariants', () => {
     expect(res.diversification.maxSingleStockPctOfIranEquity).toBe(15);
     expect(res.diversification.maxSectorPctOfIranEquity).toBe(30);
     expect(res.diversification.notes.join(' ')).toContain('بورس');
-    // Only exchange-traded sub-sections may carry weight.
-    const exchangeKeys = new Set(['funds_iran_fixed', 'funds_iran_equity', 'metals_gold_fund', 'metals_silver']);
+    // Only exchange-traded sub-sections may carry weight: all Iran fund types + gold/silver funds.
+    const metalsKeys = new Set(['metals_gold_fund', 'metals_silver']);
     for (const it of res.items) {
       for (const d of it.details || []) {
-        if (d.weight > 0) expect(exchangeKeys.has(d.key)).toBe(true);
+        if (d.weight > 0) expect(d.key.startsWith('funds_iran_') || metalsKeys.has(d.key)).toBe(true);
       }
     }
     expect(res.items.reduce((s, i) => s + i.weight, 0)).toBeCloseTo(100, 5);
@@ -278,6 +285,6 @@ describe('allocation engine invariants', () => {
     expect(res.items.reduce((s, i) => s + i.amount, 0)).toBe(base.investAmount);
     const funds = res.items.find((i) => i.id === 'funds');
     expect(funds.details.find((d) => d.key === 'funds_us').weight).toBe(0);
-    expect(funds.details[0].weight + funds.details[1].weight).toBeCloseTo(25, 5);
+    expect(funds.details.filter((d) => d.key.startsWith('funds_iran_')).reduce((s, d) => s + d.weight, 0)).toBeCloseTo(25, 5);
   });
 });

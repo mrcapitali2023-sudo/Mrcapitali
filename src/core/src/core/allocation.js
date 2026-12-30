@@ -62,6 +62,35 @@ export function fundsMix(score, horizon, fixedIncomeTilt = 0) {
   return { fixedIncome, equity: 100 - fixedIncome };
 }
 
+// Main Iran fund types (all purchasable on TSE/IFB), with their share inside the defensive and equity groups.
+// Defensive group (fixed-income part of the mix) and equity group (equity part) keep the existing risk split.
+const IRAN_DEFENSIVE_FUNDS = [
+  { key: 'funds_iran_fixed', label: 'صندوق‌های درآمد ثابت (ایران)', share: 88, note: 'حفظ ارزش و نقدشوندگی روزانه؛ ستون بخش تدافعی سبد' },
+  { key: 'funds_iran_guaranteed', label: 'صندوق‌های تضمین سرمایه (ایران)', share: 12, note: 'اصل سرمایه تضمین‌شده؛ ریسک پایین و بازده نزدیک به درآمد ثابت' },
+];
+
+const IRAN_EQUITY_FUNDS = [
+  { key: 'funds_iran_index', label: 'صندوق‌های سهامی شاخصی (ایران)', share: 25, note: 'ردیابی شاخص بورس؛ تنوع بالا با هزینه پایین' },
+  { key: 'funds_iran_stock', label: 'صندوق‌های سهامی عادی/فعال (ایران)', share: 25, note: 'مدیریت فعال سهام؛ پتانسیل بازده بیشتر با نوسان بیشتر' },
+  { key: 'funds_iran_mixed', label: 'صندوق‌های مختلط (ایران)', share: 12, note: 'ترکیب سهام و درآمد ثابت؛ ریسک میانه' },
+  { key: 'funds_iran_sector', label: 'صندوق‌های بخشی (ایران)', share: 8, note: 'تمرکز روی یک صنعت؛ نوسان بیشتر، سهم کوچک برای تنوع' },
+  { key: 'funds_iran_leveraged', label: 'صندوق‌های اهرمی (ایران)', share: 4, note: 'بازده و افت چند برابر شاخص؛ فقط سهم کوچک و با آگاهی از ریسک' },
+  { key: 'funds_iran_vc', label: 'صندوق‌های جسورانه (ایران)', share: 3, note: 'سرمایه‌گذاری خطرپذیر؛ نقدشوندگی کم و ریسک بالا، سهم کوچک' },
+  { key: 'funds_iran_private', label: 'صندوق‌های خصوصی (ایران)', share: 3, note: 'سرمایه‌گذاری خصوصی؛ افق بلندمدت و نقدشوندگی محدود' },
+  { key: 'funds_iran_fof', label: 'فراصندوق‌ها (ایران)', share: 5, note: 'ترکیب چند صندوق؛ تنوع خودکار با ریسک میانه' },
+  { key: 'funds_iran_project', label: 'صندوق‌های پروژه‌ای (ایران)', share: 4, note: 'تأمین مالی پروژه؛ نقدشوندگی و قطعیت بازده کمتر' },
+  { key: 'funds_iran_realestate', label: 'صندوق‌های املاک (ایران)', share: 4, note: 'صندوق املاک و مستغلات؛ وابسته به بازار ملک و نقدشوندگی کمتر' },
+  { key: 'funds_iran_gold', label: 'صندوق‌های طلا (ایران)', share: 4, note: 'پوشش تورم و نرخ ارز با طلا؛ همسو با بخش فلزات' },
+  { key: 'funds_iran_silver', label: 'صندوق‌های نقره (ایران)', share: 2, note: 'پوشش کالایی با نوسان بیشتر از طلا؛ سهم کوچک' },
+  { key: 'funds_iran_commodity', label: 'صندوق‌های کالایی (ایران)', share: 1, note: 'سبد کالایی متنوع؛ پوشش تورم با سهم کوچک' },
+];
+
+// Shares inside the Iran funds sleeve (sum = 1) for every main fund type.
+export const IRAN_FUND_TYPES = [
+  ...IRAN_DEFENSIVE_FUNDS.map((f) => ({ key: f.key, label: f.label, group: 'fixed', groupShare: f.share / 100, note: f.note })),
+  ...IRAN_EQUITY_FUNDS.map((f) => ({ key: f.key, label: f.label, group: 'equity', groupShare: f.share / 100, note: f.note })),
+];
+
 export function metalsMix(goldShare = 50) {
   const gold = clamp(goldShare, 40, 65);
   const goldFund = 30;
@@ -74,20 +103,14 @@ function leafSharesFor(id, score, horizon, ctx = {}) {
   if (id === 'funds') {
     const mix = fundsMix(score, horizon, fixedIncomeTilt);
     const iranShare = iranOnly ? 1 : 0.8;
-    const list = [
-      {
-        key: 'funds_iran_fixed',
-        label: 'صندوق‌های درآمد ثابت (ایران)',
-        share: iranShare * (mix.fixedIncome / 100),
-        note: `سهم درآمد ثابت از صندوق‌های ایران: ${mix.fixedIncome}٪ (حفظ ارزش و نقدشوندگی)`,
-      },
-      {
-        key: 'funds_iran_equity',
-        label: 'صندوق‌های سهامی و مختلط (ایران)',
-        share: iranShare * (mix.equity / 100),
-        note: `سهم سهامی/مختلط از صندوق‌های ایران: ${mix.equity}٪ (رشد سرمایه)`,
-      },
-    ];
+    // Every main Iran fund type gets a slice of the Iran sleeve: defensive types take the fixed-income part,
+    // equity/mixed/commodity types take the equity part. The risk mix stays unchanged.
+    const list = IRAN_FUND_TYPES.map((f) => ({
+      key: f.key,
+      label: f.label,
+      share: iranShare * (f.group === 'fixed' ? mix.fixedIncome / 100 : mix.equity / 100) * f.groupShare,
+      note: `${f.note} — سهم این نوع از صندوق‌های ایران: ${(f.groupShare * 100).toFixed(0)}٪ (${f.group === 'fixed' ? `از بخش درآمد ثابت ${mix.fixedIncome}٪` : `از بخش سهامی ${mix.equity}٪`})`,
+    }));
     if (!iranOnly) {
       list.push({
         key: 'funds_us',
@@ -151,7 +174,7 @@ function marketNotes(m, weightTenths, score, horizon) {
       notes.push('تنوع‌بخشی بین‌المللی و کاهش ریسک تمرکز؛ به ریسک دسترسی، نرخ ارز و محدودیت‌های قانونی توجه شود.');
       break;
     case 'funds':
-      notes.push('لایه کاهنده نوسان سبد؛ صندوق‌های درآمد ثابت برای حفظ ارزش و نقدشوندگی و صندوق‌های سهامی برای رشد.');
+      notes.push('لایه کاهنده نوسان سبد؛ ترکیبی از همه انواع اصلی صندوق‌های قابل خرید در بورس ایران: درآمد ثابت و تضمین سرمایه برای حفظ ارزش، سهامی شاخصی و عادی و مختلط برای رشد، و انواع کم‌سهم (بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی) برای تنوع.');
       break;
     case 'metals':
       if (weightTenths > 0) {
@@ -604,7 +627,7 @@ export function computeAllocation({
   const exchangeTradedOnly = isIranOnly;
   const diversificationNotes = exchangeTradedOnly
     ? [
-      'همه ابزارهای این سبد از بورس یا فرابورس ایران قابل خرید هستند: سهام، صندوق‌های درآمد ثابت و سهامی، صندوق طلا و صندوق نقره/کالایی.',
+      'همه ابزارهای این سبد از بورس یا فرابورس ایران قابل خرید هستند: سهام، همه انواع اصلی صندوق‌های ایران (درآمد ثابت، تضمین سرمایه، سهامی شاخصی و عادی، مختلط، بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی)، صندوق طلا و صندوق نقره/کالایی.',
       'در بخش سهام ایران حداقل ۱۰ تا ۱۵ سهم از حداقل ۵ صنعت مختلف انتخاب شود؛ سهم هر شرکت حداکثر ۱۵٪ و سهم هر صنعت حداکثر ۳۰٪ از کل بخش سهام ایران باشد.',
       'ورود به سهام و صندوق‌های سهامی پله‌ای باشد و در صورت تمرکز بالای یک صنعت، سبد بازتوازن شود.',
     ]

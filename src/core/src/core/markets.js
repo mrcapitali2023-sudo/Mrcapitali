@@ -20,7 +20,7 @@ export const CORE_MARKETS = [
     name: 'صندوق‌های سرمایه‌گذاری',
     kind: 'core',
     riskLevel: 3,
-    description: 'تمرکز اصلی بر صندوق‌های ایران (درآمد ثابت، سهامی و مختلط) با سهم کوچک‌تر صندوق‌های آمریکا',
+    description: 'تمرکز اصلی بر صندوق‌های ایران (همه انواع اصلی قابل خرید در بورس: درآمد ثابت، تضمین سرمایه، سهامی شاخصی و عادی، مختلط، بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی) با سهم کوچک‌تر صندوق‌های آمریکا',
   },
   {
     id: 'metals',
@@ -44,7 +44,20 @@ export const CORE_IDS = CORE_MARKETS.map((m) => m.id);
 export const MARKET_SUBS = {
   funds: [
     { key: 'funds_iran_fixed', label: 'صندوق‌های درآمد ثابت (ایران)' },
-    { key: 'funds_iran_equity', label: 'صندوق‌های سهامی و مختلط (ایران)' },
+    { key: 'funds_iran_guaranteed', label: 'صندوق‌های تضمین سرمایه (ایران)' },
+    { key: 'funds_iran_index', label: 'صندوق‌های سهامی شاخصی (ایران)' },
+    { key: 'funds_iran_stock', label: 'صندوق‌های سهامی عادی/فعال (ایران)' },
+    { key: 'funds_iran_mixed', label: 'صندوق‌های مختلط (ایران)' },
+    { key: 'funds_iran_sector', label: 'صندوق‌های بخشی (ایران)' },
+    { key: 'funds_iran_leveraged', label: 'صندوق‌های اهرمی (ایران)' },
+    { key: 'funds_iran_vc', label: 'صندوق‌های جسورانه (ایران)' },
+    { key: 'funds_iran_private', label: 'صندوق‌های خصوصی (ایران)' },
+    { key: 'funds_iran_fof', label: 'فراصندوق‌ها (ایران)' },
+    { key: 'funds_iran_project', label: 'صندوق‌های پروژه‌ای (ایران)' },
+    { key: 'funds_iran_realestate', label: 'صندوق‌های املاک (ایران)' },
+    { key: 'funds_iran_gold', label: 'صندوق‌های طلا (ایران)' },
+    { key: 'funds_iran_silver', label: 'صندوق‌های نقره (ایران)' },
+    { key: 'funds_iran_commodity', label: 'صندوق‌های کالایی (ایران)' },
     { key: 'funds_us', label: 'صندوق‌های بین‌المللی / آمریکا' },
   ],
   metals: [
