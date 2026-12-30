@@ -1,0 +1,15 @@
+{
+  "name": "mrcapitali-portfolio-assistant",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mrcapitali — دستیار مدیریت دارایی: فرم محرمانه سرمایه‌گذار، ریسک‌سنجی با سه آزمون معتبر و پیشنهاد سبد چرخه‌ای (سه گزینه)",
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "scripts": {
+    "start": "bun run src/server.js",
+    "dev": "bun --watch src/server.js",
+    "test": "bun test"
+  }
+}

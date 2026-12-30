@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="author" content="Mrcapitali">
+  <title>Mrcapitali | پنل مدیریت</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="admin-page">
+  <!-- LOGIN -->
+  <div id="login-view" class="login-wrap hidden">
+    <form id="login-form" class="card login-card" novalidate>
+      <div class="brand-row">
+        <img src="/assets/brand-logo" alt="Mrcapitali" class="brand-logo brand-logo-lg">
+        <div>
+          <h1 class="brand-title">Mrcapitali</h1>
+          <p class="muted small" style="margin:0">دستیار مدیریت دارایی | پنل مشاور</p>
+        </div>
+      </div>
+      <h2 style="font-size:18px;margin-bottom:4px">ورود به پنل مدیریت</h2>
+      <p>برای مشاهده درخواست‌ها و تحلیل‌ها، رمز عبور مدیریت را وارد کنید.</p>
+      <div class="field">
+        <label class="label" for="login-password">رمز عبور مدیریت</label>
+        <div class="password-wrap">
+          <input class="input ltr" type="password" id="login-password" autocomplete="current-password" placeholder="••••••••">
+          <button type="button" class="pw-toggle" data-action="toggle-password" aria-label="نمایش یا پنهان کردن رمز">نمایش</button>
+        </div>
+      </div>
+      <div id="login-error" class="alert alert-danger hidden"></div>
+      <button type="submit" id="login-btn" class="btn btn-primary btn-block">ورود به پنل</button>
+      <button type="button" id="forgot-link" class="btn btn-ghost btn-block" style="margin-top:10px">رمز عبور را فراموش کرده‌ام</button>
+      <p class="hint" style="margin-top:14px">رمز عبور به صورت هش‌شده (Argon2id) نگهداری می‌شود و بعد از ورود از بخش «تنظیمات و امنیت» قابل تغییر است.</p>
+    </form>
+
+    <form id="forgot-form" class="card login-card hidden" novalidate>
+      <div class="brand-row">
+        <img src="/assets/brand-logo" alt="Mrcapitali" class="brand-logo brand-logo-lg">
+        <div>
+          <h1 class="brand-title">Mrcapitali</h1>
+          <p class="muted small" style="margin:0">دستیار مدیریت دارایی | پنل مشاور</p>
+        </div>
+      </div>
+      <h2 style="font-size:18px;margin-bottom:4px">بازیابی رمز عبور</h2>
+      <p>نشانی ایمیل بازیابی را وارد کنید تا لینک تغییر رمز برای آن فرستاده شود.</p>
+      <div class="field">
+        <label class="label" for="forgot-email">ایمیل بازیابی</label>
+        <input class="input ltr" type="email" id="forgot-email" autocomplete="email" placeholder="name@example.com" dir="ltr">
+      </div>
+      <div id="forgot-msg" class="alert hidden"></div>
+      <button type="submit" id="forgot-btn" class="btn btn-primary btn-block">ارسال لینک بازیابی</button>
+      <button type="button" id="forgot-back" class="btn btn-ghost btn-block" style="margin-top:10px">بازگشت به ورود</button>
+      <p class="hint" style="margin-top:14px">لینک بازیابی تا ۳۰ دقیقه اعتبار دارد و فقط یک بار قابل استفاده است. اگر سرویس ایمیل خودکار تنظیم نشده باشد، لینک روی همین کامپیوتر در فایل <code>data/recovery-link.txt</code> ذخیره می‌شود.</p>
+    </form>
+  </div>
+
+  <!-- RESET PASSWORD (from recovery link) -->
+  <div id="reset-view" class="login-wrap hidden">
+    <form id="reset-form" class="card login-card" novalidate>
+      <div class="brand-row">
+        <img src="/assets/brand-logo" alt="Mrcapitali" class="brand-logo brand-logo-lg">
+        <div>
+          <h1 class="brand-title">Mrcapitali</h1>
+          <p class="muted small" style="margin:0">دستیار مدیریت دارایی | پنل مشاور</p>
+        </div>
+      </div>
+      <h2 style="font-size:18px;margin-bottom:4px">تعیین رمز عبور جدید</h2>
+      <p>رمز عبور جدید مدیریت را وارد کنید. حداقل ۱۰ کاراکتر و شامل حرف و عدد باشد.</p>
+      <div class="field">
+        <label class="label" for="reset-pw-new">رمز عبور جدید</label>
+        <div class="password-wrap">
+          <input class="input ltr" type="password" id="reset-pw-new" autocomplete="new-password" placeholder="حداقل ۱۰ کاراکتر شامل حرف و عدد">
+          <button type="button" class="pw-toggle" data-action="toggle-password" aria-label="نمایش یا پنهان کردن رمز">نمایش</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="reset-pw-confirm">تکرار رمز عبور جدید</label>
+        <input class="input ltr" type="password" id="reset-pw-confirm" autocomplete="new-password" placeholder="رمز جدید را دوباره وارد کنید">
+      </div>
+      <div id="reset-error" class="alert alert-danger hidden"></div>
+      <div id="reset-success" class="alert alert-success hidden"></div>
+      <button type="submit" id="reset-btn" class="btn btn-primary btn-block">تغییر رمز عبور</button>
+      <button type="button" id="reset-back" class="btn btn-ghost btn-block" style="margin-top:10px">بازگشت به صفحه ورود</button>
+    </form>
+  </div>
+
+  <!-- APP -->
+  <div id="app-view" class="hidden">
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <div class="admin-brand">
+          <img src="/assets/brand-logo" alt="Mrcapitali" class="brand-logo brand-logo-sm">
+          <div>
+            <h1 class="brand-title">Mrcapitali</h1>
+            <p>پنل مشاور — مدیریت پرتفولیو</p>
+          </div>
+        </div>
+        <nav class="nav-tabs" id="nav-tabs" aria-label="بخش‌های پنل">
+          <button type="button" class="nav-tab" data-route="inbox">درخواست‌ها <span id="nav-badge" class="nav-badge hidden"></span></button>
+          <button type="button" class="nav-tab" data-route="markets">بازارها</button>
+          <button type="button" class="nav-tab" data-route="link">لینک فرم</button>
+          <button type="button" class="nav-tab" data-route="methods">روش‌شناسی و منابع</button>
+          <button type="button" class="nav-tab" data-route="settings">تنظیمات و امنیت</button>
+        </nav>
+        <a id="investor-panel-link" class="btn btn-sm light" href="/" target="_blank" rel="noopener" title="باز کردن فرم و پنل سرمایه‌گذار در زبانه جدید">پنل سرمایه‌گذار</a>
+        <button type="button" id="logout-btn" class="btn btn-sm light">خروج</button>
+      </div>
+    </header>
+
+    <main class="admin-wrap">
+      <!-- INBOX -->
+      <section id="view-inbox" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>درخواست‌های سرمایه‌گذاران</h2>
+            <p>هر فرم ثبت‌شده به صورت محرمانه در این صندوق ذخیره و تحلیل می‌شود. برای مشاهده گزارش کامل روی هر ردیف کلیک کنید.</p>
+          </div>
+          <div class="head-actions">
+            <a class="btn btn-ghost btn-sm" href="/api/admin/export.csv" download>خروجی Excel / CSV</a>
+            <button type="button" id="refresh-inbox" class="btn btn-ghost btn-sm">بروزرسانی</button>
+          </div>
+        </div>
+        <div id="inbox-content"></div>
+      </section>
+
+      <!-- DETAIL -->
+      <section id="view-detail" class="view hidden"></section>
+
+      <!-- MARKETS -->
+      <section id="view-markets" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>مدیریت بازارها</h2>
+            <p>پنج بازار اصلی (بورس ایران، بورس آمریکا، صندوق‌ها، فلزات گرانبها، رمزارز) به صورت پیش‌فرض در دسترس‌اند. می‌توانید بازار جدید اضافه کنید تا در تخصیص سبد همه درخواست‌های جدید قابل استفاده باشد.</p>
+          </div>
+        </div>
+        <div id="markets-content"></div>
+      </section>
+
+      <!-- LINK -->
+      <section id="view-link" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>لینک فرم محرمانه سرمایه‌گذار</h2>
+            <p>لینک اصلی یا لینک‌های اختصاصی و زمان‌دار برای افراد علاقمند به سرمایه‌گذاری بسازید.</p>
+          </div>
+        </div>
+        <div id="link-content"></div>
+      </section>
+
+      <!-- METHODOLOGY -->
+      <section id="view-methods" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>روش‌شناسی، ضرایب و منابع علمی</h2>
+            <p>جزئیات دقیق هر دو مرحله ریسک‌سنجی، سه آزمون روان‌شناختی، چرخه‌های اقتصادی (رکود، رونق، تورم و شش مرحله مارتین پرینگ) و منطق تخصیص دارایی و سه سبد پیشنهادی، برای بازبینی و دفاع علمی در برابر سرمایه‌گذار.</p>
+          </div>
+        </div>
+        <div class="card method">
+          <div class="alert alert-warn">
+            <strong>سلب مسئولیت:</strong> این سامانه ابزار کمکی برای تحلیل و مستندسازی است و به تنهایی توصیه سرمایه‌گذاری رسمی محسوب نمی‌شود. سرمایه‌گذاری در بازارهای مالی ریسک از دست دادن بخشی یا تمام سرمایه را دارد و هیچ سبدی تضمین سود نیست. تصمیم نهایی و مسئولیت آن بر عهده مشاور و سرمایه‌گذار است.
+          </div>
+
+          <h4>۱) مرحله اول — ظرفیت مالی تحمل ریسک (Risk Capacity)</h4>
+          <p>ظرفیت مالی یعنی «توان واقعی سرمایه‌گذار برای تحمل افت سرمایه». این مرحله از اطلاعات فردی و مالی فرم ساخته می‌شود و هر عامل بین ۱ تا ۱۰ امتیاز می‌گیرد؛ سپس میانگین وزنی آن‌ها نمره ظرفیت مالی (۱ تا ۱۰) را می‌دهد:</p>
+          <table>
+            <thead><tr><th>عامل</th><th>نحوه امتیازدهی (۱ تا ۱۰)</th><th>وزن</th></tr></thead>
+            <tbody>
+              <tr><td>افق سرمایه‌گذاری</td><td>کوتاه‌مدت (۳ تا ۶ ماه) = ۲؛ میان‌مدت (۶ ماه تا ۱ سال) = ۵؛ بلندمدت (بیش از ۲ سال) = ۹</td><td>۲۲٪</td></tr>
+              <tr><td>تحمل ضرر اعلام‌شده</td><td>درصد تحمل ضرر ÷ ۴ (سقف ۱۰)؛ مثلاً ۱۰٪ → ۲٫۵ و ۳۰٪ → ۷٫۵</td><td>۲۲٪</td></tr>
+              <tr><td>سن</td><td>۱۰ − (سن − ۲۵) × ۰٫۱۸، محدود در بازه ۱ تا ۱۰</td><td>۲۰٪</td></tr>
+              <tr><td>نسبت مبلغ سرمایه‌گذاری به کل سرمایه</td><td>۱۰ − ۷ × نسبت، با حداقل ۳ (هرچه سهم بیشتری از کل دارایی درگیر شود، ظرفیت کمتر است)</td><td>۱۶٪</td></tr>
+              <tr><td>وضعیت شغلی</td><td>کارمند = ۸؛ آزاد = ۶٫۵؛ خانه‌دار = ۵٫۵؛ سایر = ۵٫۵ (شاخص ثبات درآمد)</td><td>۸٪</td></tr>
+              <tr><td>هدف سرمایه‌گذاری</td><td>رشد اصل سرمایه = ۸؛ آینده فرزندان = ۶٫۵؛ بازنشستگی = ۶؛ سایر = ۵٫۵</td><td>۶٪</td></tr>
+              <tr><td>مالکیت مسکن</td><td>مالک = ۷؛ غیرمالک = ۵ (شاخص ثبات دارایی و کاهش فشار نقدی)</td><td>۶٪</td></tr>
+            </tbody>
+          </table>
+
+          <h4>۲) مرحله دوم — تحمل ریسک روان‌شناختی (سه آزمون استاندارد و عمیق)</h4>
+          <p>برای دقت بیشتر و کاهش خطای خودگزارشی، تحمل روان‌شناختی با <strong>سه آزمون علمی</strong> سنجیده می‌شود: دو مقیاس استاندارد و یک ارزیابی عمیق سناریومحور.</p>
+          <p><strong>آزمون اول — گریبل-لیتون (۱۹۹۹):</strong> مقیاس استاندارد ۱۳ گویه‌ای <em>Grable &amp; Lytton</em> بدون تغییر در ساختار و امتیازدهی گویه‌ها. تنها مبالغ ریالی گویه‌ها متناسب با ایران (تومان) تبدیل شده‌اند؛ مثلاً ۱٬۰۰۰ دلار به ۱۰ میلیون تومان، ۵٬۰۰۰ دلار به ۵۰ میلیون تومان و ۱۰۰٬۰۰۰ دلار به ۱ میلیارد تومان. نمره خام ۱۳ تا ۴۷ و تبدیل خطی به ۱ تا ۱۰:</p>
+          <div class="formula">نمره گریبل-لیتون = ۱ + ((نمره خام − ۱۳) ÷ ۳۴) × ۹</div>
+          <table>
+            <thead><tr><th>نمره خام</th><th>سطح تحمل ریسک</th><th>نمره تبدیل‌شده</th></tr></thead>
+            <tbody>
+              <tr><td>۱۳ تا ۱۸</td><td>تحمل ریسک پایین</td><td>۱٫۰ تا ۲٫۳</td></tr>
+              <tr><td>۱۹ تا ۲۲</td><td>کمی کمتر از متوسط</td><td>۲٫۶ تا ۳٫۴</td></tr>
+              <tr><td>۲۳ تا ۲۸</td><td>متوسط</td><td>۳٫۶ تا ۵٫۰</td></tr>
+              <tr><td>۲۹ تا ۳۲</td><td>بیشتر از متوسط</td><td>۵٫۲ تا ۶٫۰</td></tr>
+              <tr><td>۳۳ تا ۴۷</td><td>تحمل ریسک بالا</td><td>۶٫۳ تا ۱۰٫۰</td></tr>
+            </tbody>
+          </table>
+          <p><strong>آزمون دوم — DOSPERT (۲۰۰۲):</strong> زیرمقیاس ریسک‌پذیری مالی مقیاس <em>Domain-Specific Risk-Taking</em> (Weber, Blais &amp; Betz, 2002؛ نسخه بازنگری‌شده Blais &amp; Weber, 2006) شامل ۶ گویه مالی (۳ گویه سرمایه‌گذاری و ۳ گویه شرط‌بندی/سفته‌بازی) با مقیاس ۵ گزینه‌ای احتمال (۱ = خیلی بعید تا ۵ = خیلی محتمل). این آزمون «گرایش رفتاری واقعی» را می‌سنجد و مکمل آزمون اول است. نمره خام ۶ تا ۳۰:</p>
+          <div class="formula">نمره DOSPERT = ۱ + ((نمره خام − ۶) ÷ ۲۴) × ۹</div>
+          <p>بازه‌ها: ۶ تا ۱۱ پایین؛ ۱۲ تا ۱۶ کمی کمتر از متوسط؛ 17 تا ۲۰ متوسط؛ ۲۱ تا ۲۴ بیشتر از متوسط؛ ۲۵ تا ۳۰ بالا. دو شاخص توصیفی «سرمایه‌گذاری سازنده» و «شرط‌بندی/سفته‌بازی» از میانگین گویه‌های همان گروه گزارش می‌شود.</p>
+          <p><strong>آزمون سوم — ARAB (ارزیابی عمیق نگرش ریسک و سوگیری‌های رفتاری، ۲۰۲۶):</strong> این ابزار اختصاصی سامانه با ۱۲ گویه سناریومحور و ۴ گزینه (امتیاز ۱ تا ۴؛ خام ۱۲ تا ۴۸) در چهار بُعد «واکنش به ضرر»، «رفتار در افت‌های بازار»، «اعتماد به نفس و واقع‌بینی نسبت به بازار» و «ادراک عدم قطعیت» طراحی شده است. هدف آن آشکار کردن فاصله میان آنچه سرمایه‌گذار می‌گوید و آنچه در ضرر و افت بازار واقعاً انجام می‌دهد است؛ به همین دلیل رفتار در افت بازار و اعتماد بیش از حد هشدار جداگانه می‌گیرند. تبدیل به مقیاس ۱ تا ۱۰:</p>
+          <div class="formula">نمره ARAB = ۱ + ((نمره خام − ۱۲) ÷ ۳۶) × ۹</div>
+          <p>باندها: ۱۲ تا ۱۹ تحمل ریسک پایین؛ ۲۰ تا ۲۴ کمی کمتر از متوسط؛ ۲۵ تا ۳۰ متوسط؛ ۳۱ تا ۳۷ بیشتر از متوسط؛ ۳۸ تا ۴۸ تحمل ریسک بالا. امتیاز هر بُعد به درصد از حداکثر همان بُعد گزارش می‌شود (۱۲ امتیاز برای هر بُعد).</p>
+          <p><strong>ترکیب سه آزمون روان‌شناختی:</strong> اگر اختلاف بیشترین و کمترین نمره از سه آزمون حداکثر ۲٫۵ باشد، میانگین وزنی ۳۵٪ گریبل-لیتون + ۲۵٪ DOSPERT + ۴۰٪ ARAB مبنای تحمل روان‌شناختی است (وزن بیشتر به آزمون عمیق‌تر ARAB). اگر اختلاف بیشتر از ۲٫۵ باشد (پاسخ‌های ناهمخوان)، ۶۰٪ وزن به کمترین نمره و ۴۰٪ به میانگین دو آزمون دیگر داده می‌شود و هشدار ناهمخوانی در گزارش ثبت می‌گردد. پایایی مقیاس گریبل-لیتون در پژوهش Kuzniak و همکاران (۲۰۱۵) روی ۱۶۰٬۲۷۹ پاسخ‌دهنده با آلفای کرونباخ ۰٫۷۷ گزارش شده است؛ DOSPERT نیز در پژوهش‌های اصلی و بازنگری‌شده اعتبار سازه و پایایی قابل قبولی نشان داده است.</p>
+
+          <h4>۳) ترکیب دو مرحله و نمره نهایی ریسک (۱ تا ۱۰)</h4>
+          <ul>
+            <li>اگر اختلاف نمره ظرفیت مالی و تحمل روان‌شناختی حداکثر ۲ نمره باشد: میانگین ساده دو مرحله.</li>
+            <li>اگر اختلاف بیشتر از ۲ نمره باشد: ۷۰٪ وزن به مرحله محدودکننده‌تر (نمره کمتر) و ۳۰٪ به مرحله دیگر داده می‌شود؛ این رویه بر اصل «پایین‌تر از دو» (Lower-of-two) در پروفایل‌سازی ریسک استوار است.</li>
+            <li>سقف نمره بر اساس افق: کوتاه‌مدت حداکثر ۴ و میان‌مدت حداکثر ۷؛ افق بلندمدت سقف اضافه ندارد.</li>
+            <li>نمره نهایی به نزدیک‌ترین عدد صحیح بین ۱ (کمترین ریسک) تا ۱۰ (بیشترین ریسک) گرد می‌شود: ۱–۲ بسیار محافظه‌کار، ۳–۴ محافظه‌کار، ۵–۶ متعادل، ۷–۸ رشدگرا، ۹–۱۰ تهاجمی.</li>
+            <li>ناسازگاری‌های مهم (اختلاف زیاد دو مرحله، ناهمخوانی سه آزمون روان‌شناختی، غلبه سفته‌بازی بر سرمایه‌گذاری در DOSPERT، افق کوتاه با هدف رشد، تحمل ضرر پایین با نمره روان‌شناختی بالا، درگیر بودن بیش از ۷۵٪ کل سرمایه و …) به صورت هشدار در گزارش ثبت می‌شوند.</li>
+          </ul>
+
+          <h4>۴) موتور تخصیص دارایی، چرخه‌های اقتصادی و سه سبد پیشنهادی</h4>
+          <p>درصدها با یک موتور قاعده‌محور و کاملاً شفاف محاسبه می‌شوند تا خروجی قابل بازبینی و بدون خطای محاسباتی باشد. هوش مصنوعی درصدها را تغییر نمی‌دهد و فقط تحلیل و توضیح حرفه‌ای ارائه می‌کند. رویکرد مدیر پرتفوی محافظه‌کارانه و ریسک‌محور است: هدف، کنترل و پوشش ریسک با حفظ منطقی سود است.</p>
+          <div class="formula">سهم پایه دارایی‌های ریسکی = ۵٪ + ((نمره ریسک − ۱) ÷ ۹) × ۵۵٪</div>
+          <div class="formula">سقف افق: کوتاه‌مدت ۱۰٪، میان‌مدت ۳۵٪، بلندمدت ۶۵٪ &nbsp;|&nbsp; سقف تحمل ضرر = (درصد تحمل ضرر × ۰٫۸۵ − ۵٪) ÷ ۰٫۴۵، محدود به ۳٪ تا ۷۵٪</div>
+          <div class="formula">سهم ریسکی نهایی = کوچک‌ترین مقدار بین سه عدد بالا (پایه × ضریب چرخه و سبد، سقف افق، سقف تحمل ضرر)</div>
+          <p><strong>چرخه اقتصادی ایران:</strong> مشاور یکی از حالت‌های «خنثی»، «رکود»، «رونق» یا «تورم بالا و فشار ارزی» را انتخاب می‌کند. در رکود سهم دارایی ریسکی و سهام ایران کاهش و درآمد ثابت و طلا افزایش می‌یابد؛ در رونق سهام ایران کمی تقویت می‌شود؛ در تورم، فلزات گرانبها (پوشش تورم و ارز) تقویت و درآمد ثابت و ریسکی کمی کاهش می‌یابد. مبنای علمی: تورم ایران عمدتاً از کاهش ارزش پول، کسری بودجه و تحریم‌ها می‌آید (IMF WP/22/181) و پژوهش‌های بورس تهران، طلا و سکه را پوشش و پناهگاه امن اصلی و طلا و شاخص بورس را دارای بیشترین وزن بهینه نشان می‌دهند.</p>
+          <p><strong>مدل مارتین پرینگ برای بورس آمریکا:</strong> چرخه کسب‌وکار در شش مرحله مدل می‌شود: ۱) کف اوراق قرضه و رکود (اوراق قرضه برتر)، ۲) کف سهام و پایان رکود (سهام و اوراق)، ۳) اوایل رونق (هر سه بازار صعودی؛ بیشترین سهم سهام)، ۴) میانه رونق و تورم (سهام دوره‌ای و کالا؛ کاهش اوراق)، ۵) پایان رونق (کالا و نقد؛ کاهش سهام)، ۶) اوایل رکود (نقد و اوراق). در سبد ما «اوراق قرضه» با بخش درآمد ثابت/تدافعی صندوق‌ها، «سهام» با بورس آمریکا و «کالا» با فلزات گرانبها نمایندگی می‌شود. تغییرات مرحله‌ای به‌صورت تعدیل نسبی و کنترل‌شده اعمال می‌شوند، نه تغییر ناگهانی کل سبد.</p>
+          <p><strong>سه سبد پیشنهادی برای انتخاب مشاور:</strong> موتور هم‌زمان سه گزینه می‌سازد: «محافظه‌کار — حداقل ریسک» (سهم ریسکی ۳۰٪ کمتر، بدون رمزارز)، «متعادل — پیشنهاد پایه» و «چرخه‌ای — فرصت کنترل‌شده» (سهم ریسکی ۱۰٪ بیشتر، همچنان محدود به سقف افق و سقف تحمل ضرر). مشاور هر سبد را انتخاب می‌کند، درصدها به‌صورت قابل‌ویرایش در پنل ثبت می‌شوند و می‌تواند بعد از آن درصدهای دستی یا زیربخش‌ها را تغییر دهد.</p>
+          <p><strong>حالت «فقط بازار ایران»:</strong> برای سرمایه‌گذارانی که باید فقط در بورس ایران بمانند، با یک تیک، همه پیشنهادها فقط شامل ابزارهای قابل خرید در بورس یا فرابورس ایران می‌شوند: سهام بورس ایران، صندوق‌های درآمد ثابت ایران، صندوق‌های سهامی و مختلط ایران، صندوق طلا و صندوق نقره/کالایی. بورس آمریکا، رمزارز، بازارهای سفارشی، صندوق‌های بین‌المللی و طلا و سکه فیزیکی حذف می‌شوند و پوشش ارزی/تورمی از مسیر صندوق طلا و صندوق نقره/کالایی انجام می‌شود؛ هر سه سبد پیشنهادی دوباره با همین محدودیت ساخته می‌شوند.</p>
+          <p><strong>تنوع‌بخشی در بورس ایران:</strong> در بخش سهام ایران، انتخاب حداقل ۱۰ تا ۱۵ سهم از حداقل ۵ صنعت مختلف توصیه و در گزارش ثبت می‌شود؛ سهم هر شرکت حداکثر ۱۵٪ و سهم هر صنعت حداکثر ۳۰٪ از کل بخش سهام ایران باشد. سقف‌گذاری بخش سهام (سهم ریسکی، افق، بودجه ریسک و چرخه) و تقسیم آن بین صندوق‌ها و فلزات، ریسک تمرکز را کنترل می‌کند.</p>
+          <ul>
+            <li><strong>رمزارز:</strong> فقط برای نمره ریسک ۶ به بالا، افق غیرکوتاه و سبدهای غیرمحافظه‌کار؛ سهم آن = سهم ریسکی × clamp((نمره − ۵) × ۲٪، ۲٪ تا ۸٪) و حداکثر ۶٪ کل سبد.</li>
+            <li><strong>سهام:</strong> باقی‌مانده بخش ریسکی میان بورس ایران و بورس آمریکا تقسیم می‌شود؛ سهم پایه بورس آمریکا: نمره ۳ و کمتر = ۲۵٪، ۴ تا ۶ = ۳۰٪، ۷ تا ۸ = ۳۵٪، ۹ و ۱۰ = ۴۰٪؛ سپس با ضریب مرحله پرینگ و ضریب چرخه ایران تعدیل می‌شود.</li>
+            <li><strong>صندوق‌ها:</strong> لایه کاهنده نوسان؛ به طور پیش‌فرض ۸۰٪ صندوق‌های ایران و ۲۰٪ صندوق‌های بین‌المللی/آمریکا (در حالت فقط ایران ۱۰۰٪ ایران). ترکیب درآمد ثابت/سهامی: افق کوتاه ۹۰/۱۰؛ میان‌مدت ۷۵/۲۵؛ بلندمدت بر اساس نمره: ۸۰/۲۰ (≤۳)، ۶۰/۴۰ (۴ تا ۶)، ۴۰/۶۰ (≥۷)؛ سپس با تعدیل چرخه (در رکود و مرحله ۱ و ۶ پرینگ بیشتر به درآمد ثابت، در تورم و مرحله ۴ و ۵ کمتر) در بازه ۲۰٪ تا ۹۵٪ محدود می‌شود.</li>
+            <li><strong>فلزات گرانبها:</strong> سهم پایه ۸٪ + نمره ریسک × ۰٫۶٪ (۸٪ تا ۱۴٪ کل سبد) که با ضریب چرخه تا حداکثر ۱۸٪ افزایش می‌یابد، محدود به ۳۵٪ لایه کاهنده نوسان و ظرفیت باقی‌مانده سقف تحمل ضرر؛ تقسیم پیش‌فرض ۵۰٪ طلا و سکه، ۳۰٪ صندوق طلا، ۲۰٪ نقره (در تورم ۶۰٪ طلا و سکه).</li>
+            <li><strong>زیربخش‌های قابل کنترل:</strong> مشاور می‌تواند هر زیربخش صندوق‌ها (درآمد ثابت ایران، سهامی/مختلط ایران، بین‌المللی/آمریکا) و هر زیربخش فلزات (طلا و سکه، صندوق طلا، نقره) را جداگانه غیرفعال کند؛ سهم آن در همان بخش بین زیربخش‌های فعال بازتوزیع می‌شود و اگر همه زیربخش‌ها حذف شوند، بین سایر بخش‌ها پخش می‌گردد. در حالت «فقط بازار ایران»، زیربخش‌های «طلا و سکه» و «صندوق بین‌المللی» همیشه حذف‌اند و در فلزات ۷۰٪ صندوق طلا و ۳۰٪ صندوق نقره/کالایی (هر دو قابل خرید در بورس) تخصیص می‌یابد.</li>
+            <li><strong>درصد دستی مشاور:</strong> مشاور می‌تواند برای هر بازار فعال درصد مشخصی (۰ تا ۱۰۰) تعیین کند؛ درصد بازارهای دیگر به نسبت تنظیم می‌شود تا جمع همیشه دقیقاً ۱۰۰٪ بماند. مجموع درصدهای دستی نمی‌تواند از ۱۰۰٪ بیشتر باشد.</li>
+            <li><strong>بازارهای سفارشی:</strong> سهم = سقف تخصیص بازار × (۱ − |نمره ریسک − سطح ریسک بازار| ÷ ۶)؛ مجموع بازارهای سفارشی حداکثر ۵۰٪ کل سبد.</li>
+            <li><strong>حذف بازار توسط مشاور:</strong> سهم آن بازار صفر می‌شود و میان بازارهای تأییدشده به نسبت سهم اولیه‌شان بازتوزیع می‌گردد (سقف ۶٪ رمزارز در همه حالت‌ها حفظ می‌شود).</li>
+            <li><strong>گرد کردن:</strong> درصدها با روش «بزرگ‌ترین باقی‌مانده» تا دقت ۰٫۱٪ گرد می‌شوند تا جمع همیشه دقیقاً ۱۰۰٪ و جمع مبالغ دقیقاً برابر مبلغ سرمایه‌گذاری باشد.</li>
+            <li><strong>برآورد افت در سناریوی بحرانی:</strong> بورس ایران ۵۰٪، بورس آمریکا ۴۰٪، صندوق‌ها ۵٪، فلزات گرانبها ۱۵٪، رمزارز ۷۰٪ و بازار سفارشی ۵٪ × سطح ریسک آن. اگر این عدد از سقف تحمل ضرر اعلام‌شده بیشتر شود، هشدار ثبت می‌شود.</li>
+          </ul>
+
+          <h4>۵) امکانات کنترلی و کنترلی-امنیتی پنل</h4>
+          <ul>
+            <li><strong>لینک‌های اختصاصی زمان‌دار:</strong> برای هر سرمایه‌گذار می‌توان لینک جدا با برچسب و تاریخ انقضا (۱ تا ۱۸۰ روز) ساخت و آن را لغو کرد.</li>
+            <li><strong>تاریخچه تغییرات و قفل نسخه:</strong> هر تغییر مبلغ، بازارها، زیربخش‌ها، درصدهای دستی، قفل/بازکردن و ارسال ایمیل در تاریخچه ثبت می‌شود. با قفل کردن گزارش، ویرایش سبد و حذف درخواست مسدود می‌گردد.</li>
+            <li><strong>خروجی Excel/CSV:</strong> خروجی همه درخواست‌ها با کدگذاری UTF-8 و سازگار با Excel از صندوق درخواست‌ها.</li>
+            <li><strong>یادآوری بازبینی تست:</strong> برای هر درخواست، تاریخ بازبینی ۶ ماه بعد از ثبت محاسبه و در صورت نزدیک شدن یا گذشتن آن نشان داده می‌شود.</li>
+            <li><strong>ارسال گزارش با ایمیل:</strong> در صورت تنظیم <code>EMAIL_API_KEY</code> و <code>EMAIL_FROM</code>، گزارش کامل با یک کلیک (یا به صورت خودکار با <code>AUTO_EMAIL_REPORT=1</code>) برای سرمایه‌گذار ایمیل می‌شود؛ در غیر این صورت برنامه ایمیل خود مشاور باز می‌شود.</li>
+            <li><strong>امنیت:</strong> رمز مدیریت با Argon2id هش می‌شود، نشست‌ها با کوکی امضاشده HttpOnly و امکان تغییر رمز و بستن همه نشست‌ها، محدودیت نرخ ورود و ارسال فرم، محافظت CSRF با بررسی مبدأ، هدرهای امنیتی (CSP، HSTS در HTTPS، COOP/CORP و …).</li>
+          </ul>
+
+          <h4>۶) منابع علمی</h4>
+          <ol class="ref">
+            <li>Grable, J. E., &amp; Lytton, R. H. (1999). Financial risk tolerance revisited: The development of a risk assessment instrument. <em>Financial Services Review, 8</em>(3), 163–181.</li>
+            <li>Grable, J. E., &amp; Lytton, R. H. (2003). The development of a risk assessment instrument: A follow-up study. <em>Financial Services Review, 12</em>(3), 257–274.</li>
+            <li>Kuzniak, S., Rabbani, A., Heo, W., Ruiz-Menjivar, J., &amp; Grable, J. E. (2015). The Grable and Lytton risk-tolerance scale: A 15-year retrospective. <em>Financial Services Review, 24</em>(2), 177–192.</li>
+            <li>Weber, E. U., Blais, A.-R., &amp; Betz, N. E. (2002). A domain-specific risk-attitude scale: Measuring risk perceptions and risk behaviors. <em>Journal of Behavioral Decision Making, 15</em>(4), 263–290.</li>
+            <li>Blais, A.-R., &amp; Weber, E. U. (2006). A Domain-Specific Risk-Taking (DOSPERT) scale for adult populations. <em>Judgment and Decision Making, 1</em>(1), 33–47.</li>
+            <li>Markowitz, H. (1952). Portfolio selection. <em>The Journal of Finance, 7</em>(1), 77–91.</li>
+            <li>Barsky, R. B., Juster, F. T., Kimball, M. S., &amp; Shapiro, M. D. (1997). Preference parameters and behavioral heterogeneity: An experimental approach in the Health and Retirement Study. <em>The Quarterly Journal of Economics, 112</em>(2), 537–579.</li>
+            <li>رویه «پایین‌تر از دو» (Lower-of-two) و بازبینی دوره‌ای مشخصات ریسک: استانداردهای پروفایل‌سازی ریسک NISM (هند) و رویه رایج مشاوران سرمایه‌گذاری.</li>
+            <li>Pring, M. J. (2006). <em>The Investor's Guide to Active Asset Allocation: Using Technical Analysis and Intermarket Relationships to Improve Portfolio Performance</em>. McGraw-Hill.</li>
+            <li>Pring Turner Capital Group (2016). <em>Pring Turner Approach to Business Cycle Investing</em> (شش مرحله چرخه کسب‌وکار: اوراق قرضه، سهام و کالا).</li>
+            <li>Pring, M. J. (2020). How to Use the Business Cycle as a Proactive Risk Management Investment Tool, Part 1 &amp; 2. Pring.com.</li>
+            <li>International Monetary Fund (2022). <em>Determinants of Inflation in Iran and Policies to Curb It</em>. IMF Working Paper WP/22/181.</li>
+            <li>Journal of Money and Economy (2021). Gold as a hedge or safe haven for the Tehran Stock Exchange risk: A Markov switching approach.</li>
+            <li>Asset Management and Financing, University of Isfahan (2025). Dynamic relationship between the Iranian stock market and commodity markets: TVP-VAR and portfolio optimization (وزن‌های بالای طلا و شاخص بورس تهران).</li>
+            <li>S&amp;P Dow Jones Indices (2020). <em>Indexing Risk Parity Strategies</em> (نسبت شارپ بالاتر و افت کمتر نسبت به ۶۰/۴۰).</li>
+            <li>Portfolio Management Research (2022). <em>Can an All-Weather Investment Strategy Survive in "Bad" Weather?</em>؛ و Harry Browne, <em>The Permanent Portfolio</em> (1981) به‌عنوان مبنای پوشش تورم/رکود با طلا و نقد.</li>
+            <li>FTSE Russell (2025). <em>Reimagining Asset Allocation: A Balanced Macro Approach</em> (لزوم پوشش تورم در کنار چرخه رشد).</li>
+          </ol>
+
+          <h4>۷) نسخه آزمون و به‌روزرسانی علمی</h4>
+          <ul>
+            <li>نسخه فعلی آزمون‌ها: <code>GL-1999+DOSPERT-2002+ARAB-1.0-v3.0</code>؛ نسخه آزمون در هر درخواست ذخیره می‌شود تا گزارش‌های قدیمی قابل ردیابی باشند.</li>
+            <li>گویه‌ها، امتیازدهی و ضرایب در فایل‌های <code>src/core/riskTest.js</code>، <code>src/core/risk.js</code>، <code>src/core/allocation.js</code> و <code>src/core/markets.js</code> نگهداری می‌شوند و هر تغییر علمی باید با افزایش نسخه آزمون و بازبینی مشاور انجام شود.</li>
+            <li>برای بررسی منابع جدید، از جست‌وجوی زیر (سرویس OpenAlex، مقالات ۲۰۲۱ به بعد) استفاده کنید. نتیجه‌ها فقط جنبه اطلاع‌رسانی دارند و پیش از هر تغییر در گویه‌ها یا ضرایب باید توسط مشاور بررسی و تأیید شوند.</li>
+          </ul>
+          <div class="lit-box">
+            <div class="lit-controls">
+              <input class="input" id="literature-q" value="financial risk tolerance assessment" maxlength="80" aria-label="عبارت جست‌وجوی منابع علمی">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="fetch-literature">جست‌وجوی منابع علمی جدید</button>
+            </div>
+            <div id="literature-results" class="lit-results"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>تنظیمات و امنیت پنل</h2>
+            <p>تغییر رمز عبور مدیریت، وضعیت امنیتی و راهنمای دسترسی.</p>
+          </div>
+        </div>
+        <div id="settings-content"></div>
+      </section>
+    </main>
+
+    <footer class="admin-footer">
+      <span>© Mrcapitali — کلیه حقوق محفوظ است. کپی، بازنشر یا استفاده تجاری از این سامانه و برند بدون اجازه کتبی ممنوع است.</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="/assets/admin.js"></script>
+</body>
+</html>
