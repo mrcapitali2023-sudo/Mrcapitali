@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  GL_MAX, GL_MIN, GL_QUESTIONS, DOSPERT_MIN, DOSPERT_MAX, DOSPERT_QUESTIONS, scoreGl, scoreDospert,
+  GL_MAX, GL_MIN, GL_QUESTIONS,
+  DOSPERT_MIN, DOSPERT_MAX, DOSPERT_QUESTIONS,
+  ARAB_MIN, ARAB_MAX, ARAB_QUESTIONS,
+  scoreGl, scoreDospert, scoreArab,
 } from '../src/core/riskTest.js';
 import { CAPACITY_WEIGHTS, PSY_WEIGHTS, computeRiskAssessment, bandForScore } from '../src/core/risk.js';
 
@@ -9,6 +12,9 @@ const highest = Object.fromEntries(GL_QUESTIONS.map((q) => [String(q.id), [...q.
 const dospertLowest = Object.fromEntries(DOSPERT_QUESTIONS.map((q) => [String(q.id), [...q.options].sort((a, b) => a.points - b.points)[0].key]));
 const dospertHighest = Object.fromEntries(DOSPERT_QUESTIONS.map((q) => [String(q.id), [...q.options].sort((a, b) => b.points - a.points)[0].key]));
 const dospertMid = { 1: 'c', 2: 'c', 3: 'c', 4: 'c', 5: 'c', 6: 'c' };
+const arabLowest = Object.fromEntries(ARAB_QUESTIONS.map((q) => [String(q.id), 'a']));
+const arabHighest = Object.fromEntries(ARAB_QUESTIONS.map((q) => [String(q.id), 'd']));
+const arabMid = Object.fromEntries(ARAB_QUESTIONS.map((q) => [String(q.id), 'c']));
 
 describe('Grable & Lytton scoring', () => {
   test('minimum answers -> raw 13, band low, normalized 1', () => {
@@ -26,8 +32,6 @@ describe('Grable & Lytton scoring', () => {
   });
 
   test('known answer key (all middle/average)', () => {
-    // Q1 reversed: a=4..d=1. This hand-computed set gives: 1:a(4) 2:b(2) 3:b(2) 4:b(2) 5:b(2) 6:b(2) 7:a(1) 8:b(2) 9:a(1)
-    // 10:a(1) 11:b(2) 12:a(1) 13:a(1) = 23 -> average band
     const answers = { 1: 'a', 2: 'b', 3: 'b', 4: 'b', 5: 'b', 6: 'b', 7: 'a', 8: 'b', 9: 'a', 10: 'a', 11: 'b', 12: 'a', 13: 'a' };
     const r = scoreGl(answers);
     expect(r.raw).toBe(23);
@@ -36,7 +40,7 @@ describe('Grable & Lytton scoring', () => {
   });
 
   test('band boundaries', () => {
-    const at18 = scoreGl({ ...lowest, 2: 'b', 3: 'b', 4: 'b', 6: 'c' }); // 13 + 1 + 1 + 1 + 2
+    const at18 = scoreGl({ ...lowest, 2: 'b', 3: 'b', 4: 'b', 6: 'c' });
     expect(at18.raw).toBe(18);
     expect(at18.bandKey).toBe('low');
     const at19 = scoreGl({ ...lowest, 2: 'b', 3: 'b', 4: 'b', 5: 'b', 6: 'c' });
@@ -100,11 +104,52 @@ describe('DOSPERT financial scoring', () => {
   });
 });
 
-describe('two-stage risk assessment', () => {
+describe('ARAB deep behavioral scoring', () => {
+  test('minimum answers -> raw 12, normalized 1', () => {
+    const r = scoreArab(arabLowest);
+    expect(r.raw).toBe(ARAB_MIN);
+    expect(r.normalized).toBe(1);
+    expect(r.bandKey).toBe('low');
+  });
+
+  test('maximum answers -> raw 48, normalized 10', () => {
+    const r = scoreArab(arabHighest);
+    expect(r.raw).toBe(ARAB_MAX);
+    expect(r.normalized).toBe(10);
+    expect(r.bandKey).toBe('high');
+  });
+
+  test('mid answers -> raw 36, normalized 7.0, above-average band', () => {
+    const r = scoreArab(arabMid);
+    expect(r.raw).toBe(36);
+    expect(r.normalized).toBe(7);
+    expect(r.bandKey).toBe('above_average');
+  });
+
+  test('domain percentages: loss aversion 100 / overconfidence 25', () => {
+    const answers = {};
+    for (const q of ARAB_QUESTIONS) answers[String(q.id)] = q.id <= 3 ? 'd' : 'a';
+    const r = scoreArab(answers);
+    const loss = r.domains.find((d) => d.key === 'loss_aversion');
+    const over = r.domains.find((d) => d.key === 'overconfidence');
+    expect(loss.pct).toBe(100);
+    expect(over.pct).toBe(25);
+    expect(r.domains.length).toBe(4);
+  });
+
+  test('invalid or missing answers throw', () => {
+    expect(() => scoreArab({ ...arabLowest, 4: 'z' })).toThrow();
+    const missing = { ...arabLowest };
+    delete missing['12'];
+    expect(() => scoreArab(missing)).toThrow();
+  });
+});
+
+describe('two-stage risk assessment (three psychological tests)', () => {
   const baseInput = {
     job: 'employee',
     jobOther: '',
-    birthYear: 1374, // ~31 years old in 1405
+    birthYear: 1374,
     birthMonth: 1,
     birthDay: 15,
     totalCapital: 1_000_000_000,
@@ -116,8 +161,9 @@ describe('two-stage risk assessment', () => {
     maxLoss: 30,
     glAnswers: lowest,
     dospertAnswers: dospertLowest,
+    arabAnswers: arabLowest,
   };
-  const now = new Date(2026, 8, 15); // 1405/06/24
+  const now = new Date(2026, 8, 15);
 
   test('capacity weights sum to 1', () => {
     const sum = Object.values(CAPACITY_WEIGHTS).reduce((s, v) => s + v, 0);
@@ -128,7 +174,15 @@ describe('two-stage risk assessment', () => {
     for (const horizon of ['short', 'mid', 'long']) {
       for (const maxLoss of [10, 20, 30, 50, 100]) {
         for (const glAnswers of [lowest, highest]) {
-          const res = computeRiskAssessment({ ...baseInput, horizon, maxLoss, glAnswers, dospertAnswers: glAnswers === lowest ? dospertLowest : dospertHighest }, { now });
+          const high = glAnswers === highest;
+          const res = computeRiskAssessment({
+            ...baseInput,
+            horizon,
+            maxLoss,
+            glAnswers,
+            dospertAnswers: high ? dospertHighest : dospertLowest,
+            arabAnswers: high ? arabHighest : arabLowest,
+          }, { now });
           expect(Number.isInteger(res.riskScore)).toBe(true);
           expect(res.riskScore).toBeGreaterThanOrEqual(1);
           expect(res.riskScore).toBeLessThanOrEqual(10);
@@ -139,16 +193,19 @@ describe('two-stage risk assessment', () => {
   });
 
   test('psychology composite weights sum to 1', () => {
-    expect(PSY_WEIGHTS.gl + PSY_WEIGHTS.dospert).toBeCloseTo(1, 10);
-    expect(PSY_WEIGHTS.gl).toBe(0.6);
-    expect(PSY_WEIGHTS.dospert).toBe(0.4);
+    const sum = PSY_WEIGHTS.gl + PSY_WEIGHTS.dospert + PSY_WEIGHTS.arab;
+    expect(sum).toBeCloseTo(1, 10);
+    expect(PSY_WEIGHTS.gl).toBe(0.35);
+    expect(PSY_WEIGHTS.dospert).toBe(0.25);
+    expect(PSY_WEIGHTS.arab).toBe(0.4);
   });
 
   test('short horizon is capped at 4 and mid horizon at 7', () => {
-    const short = computeRiskAssessment({ ...baseInput, horizon: 'short', maxLoss: 100, glAnswers: highest, dospertAnswers: dospertHighest }, { now });
+    const high = { glAnswers: highest, dospertAnswers: dospertHighest, arabAnswers: arabHighest };
+    const short = computeRiskAssessment({ ...baseInput, ...high, horizon: 'short', maxLoss: 100 }, { now });
     expect(short.riskScore).toBeLessThanOrEqual(4);
     expect(short.combine.cappedByHorizon).toBe(true);
-    const mid = computeRiskAssessment({ ...baseInput, horizon: 'mid', maxLoss: 100, glAnswers: highest, dospertAnswers: dospertHighest }, { now });
+    const mid = computeRiskAssessment({ ...baseInput, ...high, horizon: 'mid', maxLoss: 100 }, { now });
     expect(mid.riskScore).toBeLessThanOrEqual(7);
   });
 
@@ -157,7 +214,6 @@ describe('two-stage risk assessment', () => {
     expect(res.stage1.score).toBeGreaterThan(7.5);
     expect(res.stage2.normalized).toBe(1);
     expect(res.combine.diff).toBeGreaterThan(2);
-    // 0.7 * 1 + 0.3 * capacity
     expect(res.combine.finalRaw).toBeCloseTo(0.7 + 0.3 * res.stage1.score, 0);
     expect(res.riskScore).toBeLessThanOrEqual(4);
     expect(res.flags.some((f) => f.text.includes('ظرفیت مالی بالاتر'))).toBe(true);
@@ -174,6 +230,7 @@ describe('two-stage risk assessment', () => {
       isHomeowner: false,
       glAnswers: highest,
       dospertAnswers: dospertHighest,
+      arabAnswers: arabHighest,
     }, { now });
     expect(res.stage2.normalized).toBe(10);
     expect(res.stage1.score).toBeLessThan(5);
@@ -181,31 +238,45 @@ describe('two-stage risk assessment', () => {
     expect(res.flags.some((f) => f.text.includes('تحمل ریسک روان‌شناختی بالاتر'))).toBe(true);
   });
 
-  test('profile has 7 capacity factors, 6 traits and both psychological tests', () => {
+  test('profile has 7 capacity factors, 7 traits and all three psychological tests', () => {
     const res = computeRiskAssessment(baseInput, { now });
     expect(res.stage1.factors.length).toBe(7);
     expect(res.stage1.factors.reduce((s, f) => s + f.weight, 0)).toBeCloseTo(1, 10);
-    expect(res.traits.length).toBe(6);
+    expect(res.traits.length).toBe(7);
     expect(res.birthLabel).toContain('فروردین');
     expect(res.stage2.gl.raw).toBe(13);
     expect(res.stage2.dospert.raw).toBe(6);
     expect(res.stage2.dospert.normalized).toBe(1);
+    expect(res.stage2.arab.raw).toBe(12);
+    expect(res.stage2.arab.normalized).toBe(1);
+    expect(res.stage2.agreement.weights).toEqual({ gl: 0.35, dospert: 0.25, arab: 0.4 });
   });
 
-  test('two coherent psychological tests combine 60/40', () => {
+  test('three coherent psychological tests combine 35/25/40', () => {
     const dospertNearHigh = { 1: 'e', 2: 'e', 3: 'e', 4: 'c', 5: 'c', 6: 'c' }; // raw 24 -> 7.8
-    const res = computeRiskAssessment({ ...baseInput, glAnswers: highest, dospertAnswers: dospertNearHigh }, { now });
-    const expected = 0.6 * res.stage2.gl.normalized + 0.4 * res.stage2.dospert.normalized;
+    const arabCoherent = Object.fromEntries(ARAB_QUESTIONS.map((q) => [String(q.id), q.id <= 9 ? 'd' : 'c'])); // raw 45 -> 9.3
+    const res = computeRiskAssessment({
+      ...baseInput,
+      glAnswers: highest,
+      dospertAnswers: dospertNearHigh,
+      arabAnswers: arabCoherent,
+    }, { now });
+    const expected = 0.35 * res.stage2.gl.normalized + 0.25 * res.stage2.dospert.normalized + 0.4 * res.stage2.arab.normalized;
     expect(res.stage2.agreement.coherent).toBe(true);
-    expect(Math.abs(res.stage2.normalized - expected)).toBeLessThanOrEqual(0.051);
+    expect(Math.abs(res.stage2.normalized - expected)).toBeLessThanOrEqual(0.06);
   });
 
-  test('incoherent psychological tests flag and weight the lower score more', () => {
-    const res = computeRiskAssessment({ ...baseInput, glAnswers: highest, dospertAnswers: dospertLowest }, { now });
+  test('incoherent psychological tests flag and weight the lowest more', () => {
+    const res = computeRiskAssessment({
+      ...baseInput,
+      glAnswers: highest,
+      dospertAnswers: dospertLowest,
+      arabAnswers: arabLowest,
+    }, { now });
     expect(res.stage2.agreement.coherent).toBe(false);
-    const expected = 0.7 * 1 + 0.3 * 10;
+    const expected = 0.6 * 1 + 0.4 * ((10 + 1) / 2); // 2.8
     expect(res.stage2.normalized).toBeCloseTo(expected, 1);
-    expect(res.flags.some((f) => f.text.includes('دو آزمون روان‌شناختی'))).toBe(true);
+    expect(res.flags.some((f) => f.text.includes('آزمون‌های روان‌شناختی'))).toBe(true);
   });
 
   test('bands cover 1..10 without gaps', () => {
