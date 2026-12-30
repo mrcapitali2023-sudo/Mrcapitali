@@ -15,14 +15,22 @@
 // 9. Custom markets get maxWeight x fit(risk score, market risk level); total custom <= 50%.
 
 import { CORE_IDS, MARKET_SUBS, ALL_SUB_IDS, normalizeMarkets } from './markets.js';
+import { normalizeCycle, PROFILE_MULTIPLIERS } from './cycle.js';
 
-export const HORIZON_RISKY_CAP = { short: 0.15, mid: 0.45, long: 0.9 };
-export const CRYPTO_MAX_TOTAL = 0.1;
+export const IRAN_ONLY_MARKETS = ['iran_stocks', 'funds', 'metals'];
+export const METALS_MAX_SHARE = 0.18;
+
+// Conservative, risk-first caps. The portfolio manager keeps the risky sleeve
+// smaller and leaves a safety buffer under the investor's declared max loss.
+export const HORIZON_RISKY_CAP = { short: 0.1, mid: 0.35, long: 0.65 };
+export const CRYPTO_MAX_TOTAL = 0.06;
 export const CUSTOM_TOTAL_CAP = 0.5;
-export const CRYPTO_MIN_SCORE = 5;
+export const CRYPTO_MIN_SCORE = 6;
 export const METALS_STRESS = 0.15;
-const METALS_BASE_MIN = 0.06;
-const METALS_BASE_SLOPE = 0.008;
+// Share of the declared max-loss budget actually used, leaving a ~15% safety cushion.
+export const RISK_BUDGET_SAFETY = 0.85;
+const METALS_BASE_MIN = 0.08;
+const METALS_BASE_SLOPE = 0.006;
 const METALS_SAFE_SHARE_CAP = 0.35;
 const RISKY_STRESS = 0.5;
 const FUNDS_STRESS = 0.05;
@@ -42,45 +50,96 @@ function stressFor(id, riskLevel) {
   }
 }
 
-export function fundsMix(score, horizon) {
-  if (horizon === 'short') return { fixedIncome: 85, equity: 15 };
-  if (horizon === 'mid') return { fixedIncome: 60, equity: 40 };
-  if (score <= 3) return { fixedIncome: 60, equity: 40 };
-  if (score <= 6) return { fixedIncome: 40, equity: 60 };
-  return { fixedIncome: 20, equity: 80 };
+export function fundsMix(score, horizon, fixedIncomeTilt = 0) {
+  // Risk-first sleeve inside funds: more fixed income, less equity.
+  if (horizon === 'short') return { fixedIncome: 90, equity: 10 };
+  let fixedIncome;
+  if (horizon === 'mid') fixedIncome = 75;
+  else if (score <= 3) fixedIncome = 80;
+  else if (score <= 6) fixedIncome = 60;
+  else fixedIncome = 40;
+  fixedIncome = clamp(fixedIncome + fixedIncomeTilt, 20, 95);
+  return { fixedIncome, equity: 100 - fixedIncome };
 }
 
-export function metalsMix() {
-  return { gold: 50, goldFund: 30, silver: 20 };
+// Main Iran fund types (all purchasable on TSE/IFB), with their share inside the defensive and equity groups.
+// Defensive group (fixed-income part of the mix) and equity group (equity part) keep the existing risk split.
+const IRAN_DEFENSIVE_FUNDS = [
+  { key: 'funds_iran_fixed', label: 'صندوق‌های درآمد ثابت (ایران)', share: 88, note: 'حفظ ارزش و نقدشوندگی روزانه؛ ستون بخش تدافعی سبد' },
+  { key: 'funds_iran_guaranteed', label: 'صندوق‌های تضمین سرمایه (ایران)', share: 12, note: 'اصل سرمایه تضمین‌شده؛ ریسک پایین و بازده نزدیک به درآمد ثابت' },
+];
+
+const IRAN_EQUITY_FUNDS = [
+  { key: 'funds_iran_index', label: 'صندوق‌های سهامی شاخصی (ایران)', share: 25, note: 'ردیابی شاخص بورس؛ تنوع بالا با هزینه پایین' },
+  { key: 'funds_iran_stock', label: 'صندوق‌های سهامی عادی/فعال (ایران)', share: 25, note: 'مدیریت فعال سهام؛ پتانسیل بازده بیشتر با نوسان بیشتر' },
+  { key: 'funds_iran_mixed', label: 'صندوق‌های مختلط (ایران)', share: 12, note: 'ترکیب سهام و درآمد ثابت؛ ریسک میانه' },
+  { key: 'funds_iran_sector', label: 'صندوق‌های بخشی (ایران)', share: 8, note: 'تمرکز روی یک صنعت؛ نوسان بیشتر، سهم کوچک برای تنوع' },
+  { key: 'funds_iran_leveraged', label: 'صندوق‌های اهرمی (ایران)', share: 4, note: 'بازده و افت چند برابر شاخص؛ فقط سهم کوچک و با آگاهی از ریسک' },
+  { key: 'funds_iran_vc', label: 'صندوق‌های جسورانه (ایران)', share: 3, note: 'سرمایه‌گذاری خطرپذیر؛ نقدشوندگی کم و ریسک بالا، سهم کوچک' },
+  { key: 'funds_iran_private', label: 'صندوق‌های خصوصی (ایران)', share: 3, note: 'سرمایه‌گذاری خصوصی؛ افق بلندمدت و نقدشوندگی محدود' },
+  { key: 'funds_iran_fof', label: 'فراصندوق‌ها (ایران)', share: 5, note: 'ترکیب چند صندوق؛ تنوع خودکار با ریسک میانه' },
+  { key: 'funds_iran_project', label: 'صندوق‌های پروژه‌ای (ایران)', share: 4, note: 'تأمین مالی پروژه؛ نقدشوندگی و قطعیت بازده کمتر' },
+  { key: 'funds_iran_realestate', label: 'صندوق‌های املاک (ایران)', share: 4, note: 'صندوق املاک و مستغلات؛ وابسته به بازار ملک و نقدشوندگی کمتر' },
+  { key: 'funds_iran_gold', label: 'صندوق‌های طلا (ایران)', share: 4, note: 'پوشش تورم و نرخ ارز با طلا؛ همسو با بخش فلزات' },
+  { key: 'funds_iran_silver', label: 'صندوق‌های نقره (ایران)', share: 2, note: 'پوشش کالایی با نوسان بیشتر از طلا؛ سهم کوچک' },
+  { key: 'funds_iran_commodity', label: 'صندوق‌های کالایی (ایران)', share: 1, note: 'سبد کالایی متنوع؛ پوشش تورم با سهم کوچک' },
+];
+
+// Shares inside the Iran funds sleeve (sum = 1) for every main fund type.
+export const IRAN_FUND_TYPES = [
+  ...IRAN_DEFENSIVE_FUNDS.map((f) => ({ key: f.key, label: f.label, group: 'fixed', groupShare: f.share / 100, note: f.note })),
+  ...IRAN_EQUITY_FUNDS.map((f) => ({ key: f.key, label: f.label, group: 'equity', groupShare: f.share / 100, note: f.note })),
+];
+
+export function metalsMix(goldShare = 50) {
+  const gold = clamp(goldShare, 40, 65);
+  const goldFund = 30;
+  return { gold, goldFund, silver: 100 - gold - goldFund };
 }
 
 // Sub-section shares inside a market (sum = 1) and their explanatory notes.
-function leafSharesFor(id, score, horizon) {
+function leafSharesFor(id, score, horizon, ctx = {}) {
+  const { fixedIncomeTilt = 0, goldShare = 50, iranOnly = false } = ctx;
   if (id === 'funds') {
-    const mix = fundsMix(score, horizon);
-    return [
-      {
-        key: 'funds_iran_fixed',
-        label: 'صندوق‌های درآمد ثابت (ایران)',
-        share: 0.8 * (mix.fixedIncome / 100),
-        note: `سهم درآمد ثابت از صندوق‌های ایران: ${mix.fixedIncome}٪ (حفظ ارزش و نقدشوندگی)`,
-      },
-      {
-        key: 'funds_iran_equity',
-        label: 'صندوق‌های سهامی و مختلط (ایران)',
-        share: 0.8 * (mix.equity / 100),
-        note: `سهم سهامی/مختلط از صندوق‌های ایران: ${mix.equity}٪ (رشد سرمایه)`,
-      },
-      {
+    const mix = fundsMix(score, horizon, fixedIncomeTilt);
+    const iranShare = iranOnly ? 1 : 0.8;
+    // Every main Iran fund type gets a slice of the Iran sleeve: defensive types take the fixed-income part,
+    // equity/mixed/commodity types take the equity part. The risk mix stays unchanged.
+    const list = IRAN_FUND_TYPES.map((f) => ({
+      key: f.key,
+      label: f.label,
+      share: iranShare * (f.group === 'fixed' ? mix.fixedIncome / 100 : mix.equity / 100) * f.groupShare,
+      note: `${f.note} — سهم این نوع از صندوق‌های ایران: ${(f.groupShare * 100).toFixed(0)}٪ (${f.group === 'fixed' ? `از بخش درآمد ثابت ${mix.fixedIncome}٪` : `از بخش سهامی ${mix.equity}٪`})`,
+    }));
+    if (!iranOnly) {
+      list.push({
         key: 'funds_us',
         label: 'صندوق‌های بین‌المللی / آمریکا',
         share: 0.2,
         note: 'صندوق‌های بین‌المللی یا ETF برای تنوع‌بخشی ارزی',
-      },
-    ];
+      });
+    }
+    return list;
   }
   if (id === 'metals') {
-    const mix = metalsMix();
+    if (iranOnly) {
+      // Only exchange-traded instruments: gold fund and silver/commodity fund. No physical coin/gold.
+      return [
+        {
+          key: 'metals_gold_fund',
+          label: 'صندوق طلا (قابل خرید در بورس)',
+          share: 0.7,
+          note: 'صندوق کالایی مبتنی بر طلا، قابل خرید در بورس/فرابورس با نقدشوندگی بالا و نگهداری امن',
+        },
+        {
+          key: 'metals_silver',
+          label: 'صندوق نقره / کالایی (قابل خرید در بورس)',
+          share: 0.3,
+          note: 'صندوق کالایی نقره یا سبد کالایی قابل خرید در بورس؛ نوسان بیشتر از طلا، سهم کوچک برای تنوع',
+        },
+      ];
+    }
+    const mix = metalsMix(goldShare);
     return [
       {
         key: 'metals_gold',
@@ -115,18 +174,18 @@ function marketNotes(m, weightTenths, score, horizon) {
       notes.push('تنوع‌بخشی بین‌المللی و کاهش ریسک تمرکز؛ به ریسک دسترسی، نرخ ارز و محدودیت‌های قانونی توجه شود.');
       break;
     case 'funds':
-      notes.push('لایه کاهنده نوسان سبد؛ صندوق‌های درآمد ثابت برای حفظ ارزش و نقدشوندگی و صندوق‌های سهامی برای رشد.');
+      notes.push('لایه کاهنده نوسان سبد؛ ترکیبی از همه انواع اصلی صندوق‌های قابل خرید در بورس ایران: درآمد ثابت و تضمین سرمایه برای حفظ ارزش، سهامی شاخصی و عادی و مختلط برای رشد، و انواع کم‌سهم (بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی) برای تنوع.');
       break;
     case 'metals':
       if (weightTenths > 0) {
-        notes.push('پوشش تورم و کاهش نوسان سبد؛ سهم فلزات گرانبها بین ۶ تا ۱۴ درصد و متناسب با نمره ریسک و سقف تحمل ضرر تعیین شده است.');
+        notes.push('پوشش تورم و کاهش نوسان سبد؛ سهم فلزات گرانبها بین ۸ تا ۱۴ درصد (حداکثر ۱۸ درصد در چرخه تورم) و متناسب با نمره ریسک و سقف تحمل ضرر تعیین شده است.');
       } else {
         notes.push('با توجه به نمره ریسک یا سقف تحمل ضرر اعلام‌شده، سهمی برای فلزات گرانبها تخصیص نیافت.');
       }
       break;
     case 'crypto':
       if (weightTenths > 0) {
-        notes.push('پرریسک‌ترین بخش سبد (سقف ۱۰٪)؛ ورود پله‌ای، نگهداری امن و آمادگی برای افت ۵۰ تا ۷۰ درصدی.');
+        notes.push('پرریسک‌ترین بخش سبد (سقف ۶٪)؛ ورود پله‌ای، نگهداری امن و آمادگی برای افت ۵۰ تا ۷۰ درصدی.');
       } else if (horizon === 'short' || score < CRYPTO_MIN_SCORE) {
         notes.push('با توجه به نمره ریسک یا افق کوتاه‌مدت، سهمی برای رمزارز تخصیص نیافت.');
       }
@@ -158,6 +217,9 @@ function publicMarket(m) {
  * @param {Array<string>} params.enabledIds enabled market ids
  * @param {Array<string>} [params.disabledSubIds] disabled sub-section keys (funds/metals)
  * @param {Record<string, number>} [params.overrides] manual market percentage overrides (0..100)
+ * @param {{iranRegime?: string, pringStage?: number|string}} [params.cycle] macro-cycle overlay
+ * @param {'conservative'|'balanced'|'growth'} [params.profile] proposal profile
+ * @param {boolean} [params.iranOnly] restrict the portfolio to Iran-market instruments
  */
 export function computeAllocation({
   riskScore,
@@ -168,14 +230,22 @@ export function computeAllocation({
   enabledIds,
   disabledSubIds,
   overrides,
+  cycle,
+  profile,
+  iranOnly,
 }) {
   const score = clamp(Math.round(Number(riskScore) || 1), 1, 10);
   const amount = Math.max(0, Math.round(Number(investAmount) || 0));
   const maxLossPct = clamp(Number(maxLoss) || 10, 1, 100);
   const horizonKey = HORIZON_RISKY_CAP[horizon] ? horizon : 'mid';
   const marketList = normalizeMarkets(markets);
-  const enabledSet = new Set((enabledIds || []).map(String).filter((id) => marketList.some((m) => m.id === id)));
+  let enabledSet = new Set((enabledIds || []).map(String).filter((id) => marketList.some((m) => m.id === id)));
   const disabledSubSet = new Set((disabledSubIds || []).map(String).filter((id) => ALL_SUB_IDS.includes(id)));
+  const isIranOnly = Boolean(iranOnly);
+  const cycleInfo = normalizeCycle(cycle);
+  const profileKey = PROFILE_MULTIPLIERS[profile] ? profile : 'balanced';
+  const profileDef = PROFILE_MULTIPLIERS[profileKey];
+  const cycleFixedTilt = cycleInfo.iran.fixedIncomeTilt + cycleInfo.pring.fixedIncomeTilt;
 
   const overrideMap = new Map();
   if (overrides && typeof overrides === 'object') {
@@ -187,6 +257,18 @@ export function computeAllocation({
 
   const warnings = [];
   const notes = [];
+
+  if (isIranOnly) {
+    // Keep only instruments available inside Iran (TSE stocks, Iran funds, gold/coin/gold fund/silver).
+    const iranSet = new Set([...enabledSet].filter((id) => IRAN_ONLY_MARKETS.includes(id)));
+    if (iranSet.size === 0) {
+      for (const id of IRAN_ONLY_MARKETS) if (marketList.some((m) => m.id === id)) iranSet.add(id);
+      warnings.push('حالت «فقط بازار ایران» فعال است؛ بازارهای ایران (بورس، صندوق‌ها و فلزات) به‌صورت خودکار فعال شدند.');
+    }
+    enabledSet = iranSet;
+    disabledSubSet.add('funds_us');
+    disabledSubSet.add('metals_gold');
+  }
 
   const emptyItem = (m) => ({
     ...publicMarket(m),
@@ -217,29 +299,36 @@ export function computeAllocation({
     };
   }
 
-  // ----- Target risky share -----
-  const riskyBase = 0.1 + ((score - 1) / 9) * 0.75;
+  // ----- Target risky share (conservative, risk-budget first) -----
+  const riskyBase = 0.05 + ((score - 1) / 9) * 0.55;
   const horizonCap = HORIZON_RISKY_CAP[horizonKey];
   const lossTol = maxLossPct / 100;
-  // Risky sleeve is scaled so that the blended stress drawdown fits the declared max loss:
-  // risky * RISKY_STRESS + safe * FUNDS_STRESS <= lossTol
-  const lossCap = clamp((lossTol - FUNDS_STRESS) / (RISKY_STRESS - FUNDS_STRESS), 0.05, 0.9);
-  const riskyShare = Math.min(riskyBase, horizonCap, lossCap);
+  // Risky sleeve is scaled so that the blended stress drawdown stays inside the risk budget:
+  // risky * RISKY_STRESS + safe * FUNDS_STRESS <= lossTol * RISK_BUDGET_SAFETY
+  const riskBudget = lossTol * RISK_BUDGET_SAFETY;
+  const lossCap = clamp((riskBudget - FUNDS_STRESS) / (RISKY_STRESS - FUNDS_STRESS), 0.03, 0.75);
+  const riskyTarget = riskyBase * profileDef.riskyMul * cycleInfo.iran.riskyMul;
+  const riskyShare = Math.min(riskyTarget, horizonCap, lossCap);
 
-  const cryptoAllowed = score >= CRYPTO_MIN_SCORE && horizonKey !== 'short';
+  const cryptoAllowed = profileDef.crypto && !isIranOnly && score >= CRYPTO_MIN_SCORE && horizonKey !== 'short';
   const cryptoRaw = cryptoAllowed
-    ? Math.min(riskyShare * clamp((score - 4) * 0.03, 0.03, 0.15), CRYPTO_MAX_TOTAL)
+    ? Math.min(riskyShare * clamp((score - 5) * 0.02, 0.02, 0.08), CRYPTO_MAX_TOTAL)
     : 0;
   const stocksShare = Math.max(0, riskyShare - cryptoRaw);
-  const usShare = score <= 3 ? 0.25 : score <= 6 ? 0.3 : score <= 8 ? 0.35 : 0.4;
+  const usBaseShare = score <= 3 ? 0.25 : score <= 6 ? 0.3 : score <= 8 ? 0.35 : 0.4;
+  // Pring's six-stage tilt: bonds (defensive funds) vs US stocks vs commodities (metals).
+  const usWeighted = usBaseShare * cycleInfo.pring.usStockMul;
+  const iranWeighted = (1 - usBaseShare) * cycleInfo.iran.iranStockMul;
+  const usShare = clamp(usWeighted / (usWeighted + iranWeighted), 0.1, 0.55);
 
   const safeShare = Math.max(0, 1 - riskyShare);
-  // Precious metals: 6-14% of the portfolio, capped by the safe sleeve and by the loss-tolerance room.
+  // Precious metals: 8-14% base, tilted by the cycle (up to 18%), capped by the safe sleeve and loss room.
   let metalsShare = 0;
   if (enabledSet.has('metals')) {
-    const base = clamp(METALS_BASE_MIN + score * METALS_BASE_SLOPE, METALS_BASE_MIN, 0.14);
-    const lossRoom = Math.max(0, (lossTol - riskyShare * RISKY_STRESS - safeShare * FUNDS_STRESS) / (METALS_STRESS - FUNDS_STRESS));
-    metalsShare = Math.min(base, safeShare * METALS_SAFE_SHARE_CAP, lossRoom);
+    const base = clamp(METALS_BASE_MIN + score * METALS_BASE_SLOPE, METALS_BASE_MIN, 0.14)
+      * cycleInfo.iran.metalsMul * cycleInfo.pring.metalsMul;
+    const lossRoom = Math.max(0, (riskBudget - riskyShare * RISKY_STRESS - safeShare * FUNDS_STRESS) / (METALS_STRESS - FUNDS_STRESS));
+    metalsShare = Math.min(base, METALS_MAX_SHARE, safeShare * METALS_SAFE_SHARE_CAP, lossRoom);
   }
   const fundsShare = Math.max(0, safeShare - metalsShare);
 
@@ -377,7 +466,7 @@ export function computeAllocation({
       if (!enabledSet.has(m.id)) continue;
       const w = weights[m.id] || 0;
       if (w <= 0) continue;
-      const shares = leafSharesFor(m.id, score, horizonKey);
+      const shares = leafSharesFor(m.id, score, horizonKey, { fixedIncomeTilt: cycleFixedTilt, goldShare: cycleInfo.iran.goldShare, iranOnly: isIranOnly });
       const leaves = respectDisabledSubs ? shares.filter((l) => !disabledSubSet.has(l.key)) : shares;
       const shareSum = leaves.reduce((s, l) => s + l.share, 0);
       if (leaves.length === 0 || shareSum <= 1e-12) {
@@ -403,7 +492,7 @@ export function computeAllocation({
       const enabledList = marketList.filter((m) => enabledSet.has(m.id));
       const eq = 1 / Math.max(1, enabledList.length);
       for (const m of enabledList) {
-        const shares = leafSharesFor(m.id, score, horizonKey);
+        const shares = leafSharesFor(m.id, score, horizonKey, { fixedIncomeTilt: cycleFixedTilt, goldShare: cycleInfo.iran.goldShare, iranOnly: isIranOnly });
         for (const l of shares) {
           leafList.push({ market: m, key: l.key, label: l.label, note: l.note, rawWeight: eq * l.share });
         }
@@ -532,12 +621,31 @@ export function computeAllocation({
     notes.push('رمزارز فعال است اما با توجه به نمره ریسک یا افق کوتاه‌مدت، سهمی برای آن تخصیص نیافت.');
   }
   const cryptoItem = items.find((i) => i.id === 'crypto');
-  if (cryptoItem && cryptoItem.weight >= 10) {
-    notes.push('سقف ۱۰٪ رمزارز اعمال شد.');
+  if (cryptoItem && cryptoItem.weight >= CRYPTO_MAX_TOTAL * 100 - 0.1) {
+    notes.push('سقف ۶٪ رمزارز اعمال شد.');
   }
+  const exchangeTradedOnly = isIranOnly;
+  const diversificationNotes = exchangeTradedOnly
+    ? [
+      'همه ابزارهای این سبد از بورس یا فرابورس ایران قابل خرید هستند: سهام، همه انواع اصلی صندوق‌های ایران (درآمد ثابت، تضمین سرمایه، سهامی شاخصی و عادی، مختلط، بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی)، صندوق طلا و صندوق نقره/کالایی.',
+      'در بخش سهام ایران حداقل ۱۰ تا ۱۵ سهم از حداقل ۵ صنعت مختلف انتخاب شود؛ سهم هر شرکت حداکثر ۱۵٪ و سهم هر صنعت حداکثر ۳۰٪ از کل بخش سهام ایران باشد.',
+      'ورود به سهام و صندوق‌های سهامی پله‌ای باشد و در صورت تمرکز بالای یک صنعت، سبد بازتوازن شود.',
+    ]
+    : [
+      'تنوع‌بخشی بین دارایی‌ها، بازارها و صنایع رعایت شود؛ در بخش سهام ایران حداقل ۱۰ تا ۱۵ سهم از صنایع مختلف انتخاب شود.',
+    ];
+  for (const dn of diversificationNotes) notes.push(dn);
   if (riskyTenths === 0) {
     notes.push('کل سبد در صندوق‌های سرمایه‌گذاری و فلزات گرانبها (دارایی‌های کم‌نوسان‌تر) قرار گرفته است.');
   }
+  if (cycleInfo.iranRegime !== 'neutral' || cycleInfo.pringStage !== 3) {
+    notes.push(`چرخه اقتصادی: ${cycleInfo.iran.label} — ${cycleInfo.iran.description}`);
+    notes.push(`چرخه آمریکا (مارتین پرینگ): ${cycleInfo.pring.label}؛ دارایی‌های برتر این مرحله: ${cycleInfo.pring.favored}. ${cycleInfo.pring.description}`);
+  }
+  if (isIranOnly) {
+    notes.push('حالت «فقط بازار ایران»: بورس آمریکا، رمزارز و صندوق‌های بین‌المللی حذف شدند؛ پوشش ارزی و تورمی از طریق طلا، سکه و صندوق طلا انجام می‌شود.');
+  }
+  notes.push(`رویکرد محافظه‌کارانه و ریسک‌محور: سهم دارایی‌های ریسکی با سقف نمره ریسک، افق سرمایه‌گذاری و بودجه ریسک (${Math.round(RISK_BUDGET_SAFETY * 100)}٪ سقف تحمل ضرر اعلام‌شده) محدود شده است. ورود پله‌ای، تنوع‌بخشی و بازتوازن دوره‌ای برای کنترل و پوشش ریسک توصیه می‌شود.`);
 
   return {
     ok: true,
@@ -552,18 +660,74 @@ export function computeAllocation({
     portfolioRiskScore,
     warnings,
     notes,
+    diversification: {
+      exchangeTradedOnly,
+      iranEquityMinHoldings: 10,
+      maxSingleStockPctOfIranEquity: 15,
+      maxSectorPctOfIranEquity: 30,
+      notes: diversificationNotes,
+    },
     params: {
       riskyBase: round1(riskyBase * 100),
       horizonCap: round1(horizonCap * 100),
       lossCap: round1(lossCap * 100),
       riskyShare: round1(riskyShare * 100),
+      riskBudgetSafety: round1(RISK_BUDGET_SAFETY * 100),
       usShareOfStocks: round1(usShare * 100),
       cryptoAllowed,
       cryptoCap: CRYPTO_MAX_TOTAL * 100,
       metalsShare: round1(metalsShare * 100),
       customTotal: round1(customTotal * 100),
       overridesApplied: appliedOverrides,
+      profile: profileKey,
+      iranOnly: isIranOnly,
+      exchangeTradedOnly,
+      cycle: {
+        iranRegime: cycleInfo.iranRegime,
+        iranLabel: cycleInfo.iran.label,
+        iranDescription: cycleInfo.iran.description,
+        pringStage: cycleInfo.pringStage,
+        pringLabel: cycleInfo.pring.label,
+        pringFavored: cycleInfo.pring.favored,
+        pringDescription: cycleInfo.pring.description,
+      },
       stressAssumptions: { iran_stocks: 50, us_stocks: 40, funds: 5, metals: 15, crypto: 70, custom: '۵٪ × سطح ریسک' },
     },
   };
+}
+
+// Three advisor-selectable proposals built on the same risk-first engine:
+// conservative (lowest risk), balanced (base recommendation) and cycle (controlled use of cycle opportunities).
+export const PROPOSAL_PROFILES = [
+  {
+    id: 'conservative',
+    label: 'محافظه‌کار — حداقل ریسک',
+    subtitle: 'سهم دارایی‌های ریسکی ۳۰٪ کمتر، بدون رمزارز؛ مناسب اولویت حفظ سرمایه و کمترین نوسان.',
+    profile: 'conservative',
+  },
+  {
+    id: 'balanced',
+    label: 'متعادل — پیشنهاد پایه',
+    subtitle: 'ترکیب کنترل‌شده ریسک و رشد با بودجه ریسک ۸۵٪ سقف تحمل ضرر؛ پیشنهاد اصلی موتور.',
+    profile: 'balanced',
+  },
+  {
+    id: 'cycle',
+    label: 'چرخه‌ای — فرصت کنترل‌شده',
+    subtitle: 'استفاده کمی بیشتر از فرصت چرخه رونق/تورم، همچنان محدود به سقف افق و سقف تحمل ضرر.',
+    profile: 'growth',
+  },
+];
+
+export function computeProposals(params = {}) {
+  const base = { ...params };
+  delete base.overrides;
+  delete base.profile;
+  return PROPOSAL_PROFILES.map((p) => ({
+    id: p.id,
+    label: p.label,
+    subtitle: p.subtitle,
+    profile: p.profile,
+    allocation: computeAllocation({ ...base, profile: p.profile }),
+  }));
 }
