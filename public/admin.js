@@ -1,7 +1,8 @@
 // Admin panel logic: login, inbox, two-section report, editable portfolio, markets, form link.
 
-import { GL_QUESTIONS, DOSPERT_QUESTIONS } from '/core/riskTest.js';
-import { computeAllocation } from '/core/allocation.js';
+import { GL_QUESTIONS, DOSPERT_QUESTIONS, ARAB_QUESTIONS } from '/core/riskTest.js';
+import { computeAllocation, computeProposals } from '/core/allocation.js';
+import { IRAN_REGIMES, PRING_STAGES } from '/core/cycle.js';
 import {
   formatToman, formatPercent, formatDecimal, parseAmountInput, groupDigits, toFaDigits,
 } from '/core/format.js';
@@ -511,7 +512,7 @@ function renderLink() {
 
   $('#link-content').innerHTML = `
     <div class="card" style="margin-bottom:14px">
-      <p style="margin-top:0">این لینک اصلی و غیرقابل حدس است. هر سرمایه‌گذار علاقمند می‌تواند با باز کردن آن، فرم اطلاعات فردی و دو تست ریسک را به صورت محرمانه پر کند. نیازی به نام کاربری یا رمز عبور برای سرمایه‌گذار نیست.</p>
+      <p style="margin-top:0">این لینک اصلی و غیرقابل حدس است. هر سرمایه‌گذار علاقمند می‌تواند با باز کردن آن، فرم اطلاعات فردی و سه تست ریسک را به صورت محرمانه پر کند. نیازی به نام کاربری یا رمز عبور برای سرمایه‌گذار نیست.</p>
       <div class="link-box">
         <input class="input" id="form-link-input" readonly value="${esc(ov.formLink)}" aria-label="لینک اصلی فرم سرمایه‌گذار">
         <button type="button" class="btn btn-primary" data-action="copy-link">کپی لینک</button>
@@ -520,7 +521,7 @@ function renderLink() {
         <strong>آنچه سرمایه‌گذار بعد از ثبت می‌بیند:</strong> فقط بخش «اطلاعات فردی» و «نتیجه تست روان‌شناختی به درصد». گزارش کامل فرم، جزئیات مالی، تحلیل هوش مصنوعی و پیشنهاد سبد فقط در همین پنل برای شما نمایش داده می‌شود.
       </div>
       <ul class="info-list">
-        <li>فرم در سه مرحله است: «اطلاعات فردی و مالی»، «تست روان‌شناختی گریبل-لیتون (۱۳ گویه)» و «تست رفتاری DOSPERT (۶ گویه)».</li>
+        <li>فرم در چهار مرحله است: «اطلاعات فردی و مالی»، «تست روان‌شناختی گریبل-لیتون (۱۳ گویه)»، «تست رفتاری DOSPERT (۶ گویه)» و «ارزیابی عمیق ARAB (۱۲ گویه سناریومحور)».</li>
         <li>در انتهای فرم، سرمایه‌گذار باید متن تایید و مسئولیت‌پذیری را علامت بزند؛ بدون آن فرم ثبت نمی‌شود.</li>
         <li>با کلیک روی لینک، قبل از ورود به فرم، صفحه هشدار و شرایط استفاده نمایش داده می‌شود و پس از زدن «موافق هستم و ادامه می‌دهم» فرم باز می‌شود.</li>
         <li>لینک‌های اختصاصی فقط روی یک دستگاه کار می‌کنند: اولین دستگاهی که لینک را باز کند به آن قفل می‌شود و روی دستگاه دیگر باز نمی‌شود. اگر مدیر خودش لینک اختصاصی را باز کند، همان مرورگر به عنوان دستگاه اول قفل می‌شود.</li>
@@ -708,6 +709,8 @@ function initLocal() {
     enabledIds: new Set(d.state.enabledMarketIds),
     disabledSubs: new Set(d.state.disabledSubIds || []),
     overrides: { ...(d.state.overrides || {}) },
+    cycle: { iranRegime: 'neutral', pringStage: 3 },
+    iranOnly: false,
     dirty: false,
   };
 }
@@ -813,6 +816,7 @@ function renderDetailView() {
   const s2 = a.stage2 || {};
   const gl = s2.gl || s2;
   const dospert = s2.dospert || null;
+  const arab = s2.arab || null;
   const c = a.combine;
   const band = a.band;
   const key = band.key || bandKeyForScore(a.riskScore);
@@ -842,6 +846,7 @@ function renderDetailView() {
   )).join('');
   const domainsHtml = meterList(gl.domains);
   const dospertDomainsHtml = dospert ? meterList(dospert.domains) : '';
+  const arabDomainsHtml = arab ? meterList(arab.domains) : '';
 
   const flagsHtml = (a.flags || []).length
     ? `<div class="sub-title">ناسازگاری‌ها و نکات کلیدی</div><div class="flags">${a.flags.map((f) => `<div class="flag flag-${f.level === 'warn' ? 'warn' : 'info'}"><span>${esc(f.text)}</span></div>`).join('')}</div>`
@@ -867,6 +872,16 @@ function renderDetailView() {
       </div>`;
   }).join('') : '';
 
+  const arabRawAnswers = arab ? ARAB_QUESTIONS.map((q) => {
+    const detail = (arab.detail || []).find((x) => x.id === q.id);
+    const opt = q.options.find((o) => o.key === detail?.answer);
+    return `
+      <div class="raw-item">
+        <div class="rq">${toFaDigits(q.id)}. ${esc(q.text)}</div>
+        <div class="ra">پاسخ: ${esc(opt?.text || '—')} <span class="rp">${toFaDigits(detail?.points ?? 0)} از ${toFaDigits(detail?.maxPoints ?? 0)} امتیاز</span></div>
+      </div>`;
+  }).join('') : '';
+
   const section1 = `
     <section class="section">
       <div class="section-head">
@@ -874,7 +889,7 @@ function renderDetailView() {
           <span class="section-num">۱</span>
           <div>
             <h3>میزان ریسک و خصوصیات ریسک</h3>
-            <p>ترکیب مرحله اول (ظرفیت مالی) و مرحله دوم (تحمل روان‌شناختی — آزمون گریبل-لیتون)</p>
+            <p>ترکیب مرحله اول (ظرفیت مالی) و مرحله دوم (تحمل روان‌شناختی — سه آزمون گریبل-لیتون، DOSPERT و ARAB)</p>
           </div>
         </div>
         <span class="badge badge-info">نسخه آزمون: ${esc(a.testVersion || '—')}</span>
@@ -906,6 +921,11 @@ function renderDetailView() {
               <div class="ss-value">${formatDecimal(dospert.normalized, 1)} <small style="font-size:11px;color:var(--muted);font-weight:600">از ۱۰</small></div>
               <div class="ss-sub">${esc(dospert.bandLabel)} — نمره خام ${toFaDigits(dospert.raw)} از ${toFaDigits(dospert.max)}</div>
             </div>` : ''}
+            ${arab ? `<div class="subscore">
+              <div class="ss-label">مرحله ۲ — آزمون ARAB (۱۲ گویه سناریومحور)</div>
+              <div class="ss-value">${formatDecimal(arab.normalized, 1)} <small style="font-size:11px;color:var(--muted);font-weight:600">از ۱۰</small></div>
+              <div class="ss-sub">${esc(arab.bandLabel)} — نمره خام ${toFaDigits(arab.raw)} از ${toFaDigits(arab.max)}</div>
+            </div>` : ''}
             <div class="subscore">
               <div class="ss-label">مرحله ۲ — تحمل روان‌شناختی ترکیبی</div>
               <div class="ss-value">${formatDecimal(s2.normalized, 1)} <small style="font-size:11px;color:var(--muted);font-weight:600">از ۱۰</small></div>
@@ -927,6 +947,8 @@ function renderDetailView() {
 
       ${dospertDomainsHtml ? `<div class="sub-title">شاخص‌های آزمون رفتاری DOSPERT (توصیفی از گویه‌ها)</div><div class="meters">${dospertDomainsHtml}</div>` : ''}
 
+      ${arabDomainsHtml ? `<div class="sub-title">شاخص‌های آزمون عمیق ARAB (واکنش به ضرر، افت بازار، اعتماد به نفس و ادراک ریسک)</div><div class="meters">${arabDomainsHtml}</div>` : ''}
+
       ${flagsHtml}
 
       <div class="sub-title">اطلاعات فردی و مالی ثبت‌شده</div>
@@ -947,7 +969,7 @@ function renderDetailView() {
         <div class="kv wide"><div class="kv-label">تایید و مسئولیت‌پذیری سرمایه‌گذار</div><div class="kv-value">تایید شد در ${esc(sub.consentAtFa)} — «تمام اطلاعات فوق مورد تایید کاربر میباشد…»</div></div>
       </div>
 
-      <div class="sub-title">پاسخ‌های خام فرم و دو تست</div>
+      <div class="sub-title">پاسخ‌های خام فرم و سه تست</div>
       <details class="raw">
         <summary>پاسخ‌های خام ۱۳ گویه آزمون گریبل-لیتون</summary>
         <div class="raw-list">${rawAnswers}</div>
@@ -955,6 +977,10 @@ function renderDetailView() {
       ${dospertRawAnswers ? `<details class="raw" style="margin-top:10px">
         <summary>پاسخ‌های خام ۶ گویه آزمون DOSPERT</summary>
         <div class="raw-list">${dospertRawAnswers}</div>
+      </details>` : ''}
+      ${arabRawAnswers ? `<details class="raw" style="margin-top:10px">
+        <summary>پاسخ‌های خام ۱۲ گویه آزمون ARAB</summary>
+        <div class="raw-list">${arabRawAnswers}</div>
       </details>` : ''}
     </section>`;
 
@@ -1094,6 +1120,57 @@ function renderMarketBox(m, alloc) {
     </div>`;
 }
 
+function renderProposalSection(locked) {
+  const d = state.detail;
+  const a = d.submission.assessment;
+  const cyc = state.local.cycle || { iranRegime: 'neutral', pringStage: 3 };
+  const regimeOpts = Object.values(IRAN_REGIMES).map((r) => `<option value="${esc(r.key)}" ${cyc.iranRegime === r.key ? 'selected' : ''}>${esc(r.label)}</option>`).join('');
+  const stageOpts = Object.values(PRING_STAGES).map((s) => `<option value="${s.stage}" ${Number(cyc.pringStage) === s.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('');
+  const proposals = computeProposals({
+    riskScore: a.riskScore,
+    horizon: a.inputs.horizon,
+    maxLoss: a.inputs.maxLoss,
+    investAmount: state.local.investAmount,
+    markets: d.markets,
+    enabledIds: [...state.local.enabledIds],
+    disabledSubIds: [...state.local.disabledSubs],
+    cycle: { iranRegime: cyc.iranRegime, pringStage: Number(cyc.pringStage) },
+    iranOnly: Boolean(state.local.iranOnly),
+  });
+  const cards = proposals.map((p) => {
+    const al = p.allocation;
+    if (!al.ok) return '';
+    const rows = al.items.filter((i) => i.weight > 0).map((i) => `<div class="small" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(i.name)}</span><b>${formatPercent(i.weight)}</b></div>`).join('');
+    const over = al.estDrawdown > a.inputs.maxLoss + 0.5;
+    return `
+      <div class="market-box enabled" style="flex:1 1 230px;min-width:215px">
+        <div class="market-head" style="flex-wrap:wrap"><b class="market-name">${esc(p.label)}</b></div>
+        <div class="market-desc">${esc(p.subtitle)}</div>
+        <div style="display:flex;flex-direction:column;gap:3px;margin:8px 0">${rows}</div>
+        <div class="muted small">ریسکی: ${formatPercent(al.riskyWeight, 0)} • افت برآوردی: <b>${formatPercent(al.estDrawdown)}</b> • نمره ریسک سبد: ${formatDecimal(al.portfolioRiskScore, 1)}</div>
+        ${al.warnings.length ? `<div class="market-note">${al.warnings.map((w) => fa(w)).join(' ')}</div>` : ''}
+        <div style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-action="apply-proposal" data-id="${esc(p.id)}" ${locked ? 'disabled' : ''}>انتخاب این سبد</button></div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="card" style="margin-bottom:14px">
+      <div class="sub-title" style="margin-top:0">پیشنهادهای سبد (۲ تا ۳ گزینه برای انتخاب مشاور)</div>
+      <p class="hint" style="margin-bottom:10px">چرخه اقتصادی ایران و مرحله چرخه آمریکا (مدل شش‌مرحله‌ای مارتین پرینگ) را انتخاب کنید؛ سه سبد محافظه‌کار، متعادل و چرخه‌ای ساخته می‌شود. برای اعمال هر سبد، دکمه «انتخاب این سبد» را بزنید و سپس ذخیره کنید. با تیک «فقط بازار ایران»، فقط ابزارهای قابل خرید در بورس/فرابورس می‌مانند: سهام ایران، همه انواع اصلی صندوق‌های ایران (درآمد ثابت، تضمین سرمایه، سهامی شاخصی و عادی، مختلط، بخشی، اهرمی، جسورانه، خصوصی، فراصندوق، پروژه‌ای، املاک، طلا، نقره و کالایی)، صندوق طلا و صندوق نقره/کالایی؛ بورس آمریکا، رمزارز، صندوق بین‌المللی و طلا و سکه فیزیکی حذف می‌شوند و تنوع‌بخشی سهام (حداقل ۱۰ تا ۱۵ سهم، هر سهم حداکثر ۱۵٪ و هر صنعت حداکثر ۳۰٪ بخش سهام) اعمال می‌شود.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="flex:1 1 240px;margin:0">
+          <label class="label" for="cycle-regime">چرخه اقتصادی ایران</label>
+          <select class="input" id="cycle-regime" ${locked ? 'disabled' : ''}>${regimeOpts}</select>
+        </div>
+        <div class="field" style="flex:1 1 280px;margin:0">
+          <label class="label" for="pring-stage">مرحله چرخه آمریکا — مارتین پرینگ</label>
+          <select class="input" id="pring-stage" ${locked ? 'disabled' : ''}>${stageOpts}</select>
+        </div>
+        <label class="small" style="display:flex;gap:6px;align-items:center;padding-bottom:10px"><input type="checkbox" id="iran-only-toggle" ${state.local.iranOnly ? 'checked' : ''} ${locked ? 'disabled' : ''}> فقط بازار ایران (بورس ایران، صندوق‌های ایران و فلزات)</label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${cards}</div>
+    </div>`;
+}
+
 function renderPortfolioArea() {
   const area = $('#portfolio-area');
   if (!area || !state.detail || !state.local) return;
@@ -1103,6 +1180,7 @@ function renderPortfolioArea() {
   const targetLoss = a.inputs.maxLoss;
   const locked = Boolean(d.submission.locked);
   const overrideCount = Object.keys(state.local.overrides).length;
+  const proposalsHtml = renderProposalSection(locked);
 
   const marketsHtml = (d.markets || []).map((m) => renderMarketBox(m, alloc)).join('');
 
@@ -1125,6 +1203,7 @@ function renderPortfolioArea() {
       <div class="muted small">مبلغ اعلام‌شده سرمایه‌گذار: ${formatToman(d.submission.investAmount)}${state.local.investAmount !== d.submission.investAmount ? ' • مبلغ فعلی توسط مشاور تغییر کرده است' : ''}</div>
     </div>
 
+    ${proposalsHtml}
     <div class="market-list">${marketsHtml}</div>
 
     <div class="summary-strip">
@@ -1257,9 +1336,11 @@ function buildReportText() {
   const s2rep = a.stage2 || {};
   const glRep = s2rep.gl || s2rep;
   const dosRep = s2rep.dospert || null;
-  lines.push(`• مرحله ۲ تحمل روان‌شناختی (ترکیب دو آزمون): ${formatDecimal(s2rep.normalized, 1)} از ۱۰`);
+  const arabRep = s2rep.arab || null;
+  lines.push(`• مرحله ۲ تحمل روان‌شناختی (ترکیب سه آزمون): ${formatDecimal(s2rep.normalized, 1)} از ۱۰`);
   lines.push(`  - آزمون اول گریبل-لیتون (۱۳ گویه): خام ${toFaDigits(glRep.raw)} از ${toFaDigits(glRep.max)} — ${glRep.bandLabel} (${formatDecimal(glRep.normalized, 1)} از ۱۰)`);
   if (dosRep) lines.push(`  - آزمون دوم DOSPERT (۶ گویه مالی): خام ${toFaDigits(dosRep.raw)} از ${toFaDigits(dosRep.max)} — ${dosRep.bandLabel} (${formatDecimal(dosRep.normalized, 1)} از ۱۰)`);
+  if (arabRep) lines.push(`  - آزمون سوم ARAB (۱۲ گویه سناریومحور): خام ${toFaDigits(arabRep.raw)} از ${toFaDigits(arabRep.max)} — ${arabRep.bandLabel} (${formatDecimal(arabRep.normalized, 1)} از ۱۰)`);
   if (s2rep.compositeRule) lines.push(`• روش ترکیب آزمون‌های روان‌شناختی: ${s2rep.compositeRule}`);
   lines.push(`• روش ترکیب دو مرحله: ${a.combine.rule}${a.combine.horizonCap !== null ? ` (سقف افق: ${toFaDigits(a.combine.horizonCap)} از ۱۰)` : ''}`);
   lines.push('');
@@ -1291,8 +1372,21 @@ function buildReportText() {
       lines.push(`${toFaDigits(q.id)}. ${q.text} → ${opt?.text || '—'} (${toFaDigits(det?.points ?? 0)} از ${toFaDigits(det?.maxPoints ?? 0)})`);
     }
   }
+  if (arabRep) {
+    lines.push('');
+    lines.push('پاسخ‌های خام آزمون سوم (ARAB ۱۲ گویه سناریومحور):');
+    for (const q of ARAB_QUESTIONS) {
+      const det = (arabRep.detail || []).find((x) => x.id === q.id);
+      const opt = q.options.find((o) => o.key === det?.answer);
+      lines.push(`${toFaDigits(q.id)}. ${q.text} → ${opt?.text || '—'} (${toFaDigits(det?.points ?? 0)} از ${toFaDigits(det?.maxPoints ?? 0)})`);
+    }
+  }
   lines.push(hr);
   lines.push('بخش دوم: تحلیل ریسک‌پذیری و پیشنهاد چینش سبد');
+  if (alloc.params?.cycle && (alloc.params.cycle.iranRegime !== 'neutral' || alloc.params.cycle.pringStage !== 3)) {
+    lines.push(`چرخه اقتصادی: ${alloc.params.cycle.iranLabel} | مرحله چرخه آمریکا (پرینگ): ${alloc.params.cycle.pringLabel}`);
+  }
+  if (alloc.params?.iranOnly) lines.push('حالت سبد: فقط بازار ایران (بدون بورس آمریکا، رمزارز و صندوق‌های بین‌المللی)');
   if (ai) {
     lines.push(`منبع تحلیل: ${ai.source === 'ai' ? `هوش مصنوعی (${ai.model || ''})` : 'موتور قوانین داخلی'}${d.aiStale ? ' — توجه: تنظیمات سبد پس از تحلیل تغییر کرده است' : ''}`);
     lines.push('');
@@ -1483,6 +1577,39 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'apply-proposal') {
+    if (!state.detail || !state.local || state.detail.submission.locked) return;
+    const d = state.detail;
+    const a = d.submission.assessment;
+    const cyc = state.local.cycle || { iranRegime: 'neutral', pringStage: 3 };
+    const proposals = computeProposals({
+      riskScore: a.riskScore,
+      horizon: a.inputs.horizon,
+      maxLoss: a.inputs.maxLoss,
+      investAmount: state.local.investAmount,
+      markets: d.markets,
+      enabledIds: [...state.local.enabledIds],
+      disabledSubIds: [...state.local.disabledSubs],
+      cycle: { iranRegime: cyc.iranRegime, pringStage: Number(cyc.pringStage) },
+      iranOnly: Boolean(state.local.iranOnly),
+    });
+    const chosen = proposals.find((p) => p.id === btn.dataset.id);
+    if (!chosen || !chosen.allocation.ok) { toast('این سبد قابل اعمال نیست.', 'error'); return; }
+    const al = chosen.allocation;
+    const valid = new Set((d.markets || []).map((m) => m.id));
+    state.local.enabledIds = new Set(al.items.filter((i) => i.enabled && valid.has(i.id)).map((i) => i.id));
+    state.local.overrides = {};
+    for (const it of al.items) {
+      if (it.enabled && it.weight > 0 && valid.has(it.id)) state.local.overrides[it.id] = Math.round(it.weight * 10) / 10;
+    }
+    if (state.local.iranOnly) state.local.disabledSubs.add('funds_us');
+    else state.local.disabledSubs.delete('funds_us');
+    state.local.dirty = true;
+    renderPortfolioArea();
+    toast(`سبد «${chosen.label}» انتخاب شد. برای ثبت نهایی، «ذخیره تنظیمات سبد» را بزنید.`);
+    return;
+  }
+
   if (action === 'clear-overrides') {
     if (!state.local || !Object.keys(state.local.overrides).length) return;
     state.local.overrides = {};
@@ -1647,6 +1774,15 @@ document.addEventListener('click', async (e) => {
 $('#view-detail').addEventListener('change', (e) => {
   if (!state.detail || !state.local) return;
   if (state.detail.submission.locked) return;
+
+  if (e.target.id === 'cycle-regime' || e.target.id === 'pring-stage' || e.target.id === 'iran-only-toggle') {
+    const cyc = state.local.cycle || { iranRegime: 'neutral', pringStage: 3 };
+    if (e.target.id === 'cycle-regime') state.local.cycle = { ...cyc, iranRegime: e.target.value };
+    if (e.target.id === 'pring-stage') state.local.cycle = { ...cyc, pringStage: Number(e.target.value) || 3 };
+    if (e.target.id === 'iran-only-toggle') state.local.iranOnly = e.target.checked;
+    renderPortfolioArea();
+    return;
+  }
 
   const sub = e.target.closest('input.sub-check');
   if (sub) {
