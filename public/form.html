@@ -30,7 +30,7 @@
     </div>
 
     <section id="form-area" class="hidden">
-      <ol class="steps steps-3" aria-label="مراحل فرم">
+      <ol class="steps steps-4" aria-label="مراحل فرم">
         <li class="step active" id="step-ind-1">
           <span class="step-num">۱</span>
           <span><span class="step-name">اطلاعات فردی و مالی</span><span class="step-sub">برای سنجش ظرفیت مالی و شرایط شما</span></span>
@@ -42,6 +42,10 @@
         <li class="step" id="step-ind-3">
           <span class="step-num">۳</span>
           <span><span class="step-name">تست روان‌شناختی دوم</span><span class="step-sub">۶ پرسش رفتاری DOSPERT (۲۰۰۲)</span></span>
+        </li>
+        <li class="step" id="step-ind-4">
+          <span class="step-num">۴</span>
+          <span><span class="step-name">تست عمیق سوم</span><span class="step-sub">۱۲ پرسش سناریو‌محور ARAB</span></span>
         </li>
       </ol>
 
@@ -194,7 +198,7 @@
         <div id="step-3" class="section-card hidden">
           <div class="section-head">
             <h2>بخش سوم: تست روان‌شناختی دوم — DOSPERT</h2>
-            <p>۶ پرسش استاندارد مقیاس رفتاری ریسک‌پذیری مالی DOSPERT (Weber, Blais &amp; Betz, 2002) که «احتمال انجام رفتارهای مالی ریسکی» را می‌سنجد. ترکیب این دو آزمون، دقت ارزیابی را بالا می‌برد. پرسش‌ها جنبه علمی دارند و پاسخ شما محرمانه می‌ماند.</p>
+            <p>۶ پرسش استاندارد مقیاس رفتاری ریسک‌پذیری مالی DOSPERT (Weber, Blais &amp; Betz, 2002) که «احتمال انجام رفتارهای مالی ریسکی» را می‌سنجد. ترکیب این آزمون با دو آزمون دیگر، دقت ارزیابی را بالا می‌برد. پرسش‌ها جنبه علمی دارند و پاسخ شما محرمانه می‌ماند.</p>
           </div>
 
           <div class="q-counter">
@@ -203,6 +207,21 @@
           </div>
 
           <div id="dospert-questions" class="questions"></div>
+        </div>
+
+        <!-- STEP 4 -->
+        <div id="step-4" class="section-card hidden">
+          <div class="section-head">
+            <h2>بخش چهارم: تست عمیق سوم — ARAB (نگرش به ریسک و سوگیری‌های رفتاری)</h2>
+            <p>۱۲ پرسش سناریومحور برای سنجش عمیق <strong>رفتار واقعی شما در ضرر، افت‌های بازار، اعتماد به پیش‌بینی بازار و مواجهه با عدم قطعیت</strong>. این آزمون فاصله میان آنچه می‌گویید و آنچه در عمل انجام می‌دهید را آشکار می‌کند و دقت تشخیص تحمل ریسک شما را به‌طور محسوسی بالا می‌برد. لطفاً بر اساس رفتار واقعی خود پاسخ دهید، نه آنچه فکر می‌کنید درست است.</p>
+          </div>
+
+          <div class="q-counter">
+            <span>پاسخ داده‌شده: <span id="arab-answered-count">۰</span> از ۱۲</span>
+            <span class="muted small">در هر پرسش یکی از چهار گزینه را انتخاب کنید</span>
+          </div>
+
+          <div id="arab-questions" class="questions"></div>
 
           <label class="consent-box" for="consent">
             <input type="checkbox" id="consent" name="consent">

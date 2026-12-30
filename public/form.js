@@ -1,6 +1,6 @@
-// Investor form logic: step 1 personal/financial data, step 2 G&L test, step 3 DOSPERT test, then submit.
+// Investor form logic: step 1 personal/financial data, step 2 G&L test, step 3 DOSPERT test, step 4 deep ARAB test, then submit.
 
-import { GL_QUESTIONS, DOSPERT_QUESTIONS } from '/core/riskTest.js';
+import { GL_QUESTIONS, DOSPERT_QUESTIONS, ARAB_QUESTIONS } from '/core/riskTest.js';
 import { JALALI_MONTHS, jalaliMonthLength, todayJalali, ageFromJalali, isValidJalaliDate } from '/core/jalaali.js';
 import { parseAmountInput, groupDigits, toFaDigits } from '/core/format.js';
 
@@ -9,8 +9,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const token = location.pathname.split('/').filter(Boolean).pop() || '';
 const form = $('#investor-form');
-const steps = [$('#step-1'), $('#step-2'), $('#step-3')];
-const inds = [$('#step-ind-1'), $('#step-ind-2'), $('#step-ind-3')];
+const steps = [$('#step-1'), $('#step-2'), $('#step-3'), $('#step-4')];
+const inds = [$('#step-ind-1'), $('#step-ind-2'), $('#step-ind-3'), $('#step-ind-4')];
 const errorBox = $('#form-error');
 const nextBtn = $('#next-btn');
 const prevBtn = $('#prev-btn');
@@ -21,12 +21,15 @@ const daySel = $('#birth-day');
 const agePreview = $('#age-preview');
 const questionsEl = $('#questions');
 const dospertEl = $('#dospert-questions');
+const arabEl = $('#arab-questions');
 const answeredCount = $('#answered-count');
 const dospertAnsweredCount = $('#dospert-answered-count');
+const arabAnsweredCount = $('#arab-answered-count');
 
 const NEXT_LABELS = [
   'مرحله بعد: تست روان‌شناختی اول',
   'مرحله بعد: تست روان‌شناختی دوم',
+  'مرحله بعد: تست عمیق سوم',
 ];
 
 let currentStep = 0;
@@ -102,6 +105,7 @@ function renderQuestionList(container, list, prefix) {
 function renderQuestions() {
   renderQuestionList(questionsEl, GL_QUESTIONS, 'q');
   renderQuestionList(dospertEl, DOSPERT_QUESTIONS, 'd');
+  renderQuestionList(arabEl, ARAB_QUESTIONS, 'r');
 }
 
 function updateAnsweredCount() {
@@ -109,6 +113,8 @@ function updateAnsweredCount() {
   answeredCount.textContent = toFaDigits(answered);
   const answeredD = DOSPERT_QUESTIONS.filter((q) => form.querySelector(`input[name="d${q.id}"]:checked`)).length;
   dospertAnsweredCount.textContent = toFaDigits(answeredD);
+  const answeredR = ARAB_QUESTIONS.filter((q) => form.querySelector(`input[name="r${q.id}"]:checked`)).length;
+  arabAnsweredCount.textContent = toFaDigits(answeredR);
 }
 
 // ---------------- steps ----------------
@@ -121,8 +127,8 @@ function goStep(step) {
     el.classList.toggle('done', i < step);
   });
   prevBtn.classList.toggle('hidden', step === 0);
-  nextBtn.classList.toggle('hidden', step === 2);
-  submitBtn.classList.toggle('hidden', step !== 2);
+  nextBtn.classList.toggle('hidden', step === 3);
+  submitBtn.classList.toggle('hidden', step !== 3);
   nextBtn.textContent = NEXT_LABELS[step] || 'مرحله بعد';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -139,6 +145,11 @@ function collect() {
   for (const q of DOSPERT_QUESTIONS) {
     const v = fd.get(`d${q.id}`);
     if (typeof v === 'string' && v) dospertAnswers[String(q.id)] = v;
+  }
+  const arabAnswers = {};
+  for (const q of ARAB_QUESTIONS) {
+    const v = fd.get(`r${q.id}`);
+    if (typeof v === 'string' && v) arabAnswers[String(q.id)] = v;
   }
   return {
     name: String(fd.get('name') || '').trim(),
@@ -158,6 +169,7 @@ function collect() {
     contactEmail: String(fd.get('contactEmail') || '').trim(),
     glAnswers,
     dospertAnswers,
+    arabAnswers,
     consent: fd.get('consent') === 'on',
     website: String(fd.get('website') || ''),
   };
@@ -191,6 +203,16 @@ function validateGlAnswers(data) {
   return missing > 0 ? [`به همه سوالات تست اول (گریبل-لیتون) پاسخ دهید (${toFaDigits(missing)} سوال بی‌پاسخ است).`] : [];
 }
 
+function validateDospertAnswers(data) {
+  const missing = DOSPERT_QUESTIONS.filter((q) => !data.dospertAnswers[String(q.id)]).length;
+  return missing > 0 ? [`به همه سوالات تست دوم (DOSPERT) پاسخ دهید (${toFaDigits(missing)} سوال بی‌پاسخ است).`] : [];
+}
+
+function validateArabAnswers(data) {
+  const missing = ARAB_QUESTIONS.filter((q) => !data.arabAnswers[String(q.id)]).length;
+  return missing > 0 ? [`به همه سوالات تست سوم (ARAB) پاسخ دهید (${toFaDigits(missing)} سوال بی‌پاسخ است).`] : [];
+}
+
 // ---------------- events ----------------
 form.addEventListener('change', (e) => {
   const target = e.target;
@@ -206,7 +228,7 @@ form.addEventListener('change', (e) => {
     const req = $('#goal-desc-req');
     req.textContent = target.value === 'other' ? '(برای گزینه سایر الزامی است)' : '(اختیاری)';
   }
-  if (target.name && (target.name.startsWith('q') || target.name.startsWith('d'))) updateAnsweredCount();
+  if (target.name && (target.name.startsWith('q') || target.name.startsWith('d') || target.name.startsWith('r'))) updateAnsweredCount();
 });
 
 yearSel.addEventListener('change', updateDays);
@@ -224,6 +246,7 @@ nextBtn.addEventListener('click', () => {
   let errors = [];
   if (currentStep === 0) errors = validateStep1(data);
   else if (currentStep === 1) errors = validateGlAnswers(data);
+  else if (currentStep === 2) errors = validateDospertAnswers(data);
   if (errors.length) {
     showErrorList(errors);
     return;
@@ -242,11 +265,10 @@ form.addEventListener('submit', async (e) => {
 
   const data = collect();
   const errors = [];
-  if (currentStep !== 2) {
+  if (currentStep !== 3) {
     errors.push('برای ثبت فرم، ابتدا مراحل قبل را کامل کنید.');
   }
-  const missingDospert = DOSPERT_QUESTIONS.filter((q) => !data.dospertAnswers[String(q.id)]).length;
-  if (missingDospert > 0) errors.push(`به همه سوالات تست دوم (DOSPERT) پاسخ دهید (${toFaDigits(missingDospert)} سوال بی‌پاسخ است).`);
+  errors.push(...validateArabAnswers(data));
   if (!data.consent) errors.push('برای ثبت فرم، تایید نهایی اطلاعات را علامت بزنید.');
   if (errors.length) {
     showErrorList(errors);
@@ -320,6 +342,7 @@ function showResult(result) {
   const bars = [
     ['تست اول — گریبل-لیتون', ps.glPercent],
     ['تست دوم — DOSPERT', ps.dospertPercent],
+    ['تست سوم — ARAB (عمیق)', ps.arabPercent],
     ['نمره ترکیبی روان‌شناختی', ps.combinedPercent],
     ['نمره نهایی ریسک‌پذیری', ps.riskPercent],
   ];
