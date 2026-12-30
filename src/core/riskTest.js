@@ -6,8 +6,9 @@
 
 export const GL_VERSION = 'GL-1999-v1.0';
 export const DOSPERT_VERSION = 'DOSPERT-2002-FIN-v1.0';
-export const TEST_VERSION = 'GL-1999+DOSPERT-2002-v2.0';
-export const TEST_NAME = 'Grable & Lytton (1999) + DOSPERT Financial (2002)';
+export const ARAB_VERSION = 'ARAB-1.0';
+export const TEST_VERSION = 'GL-1999+DOSPERT-2002+ARAB-1.0-v3.0';
+export const TEST_NAME = 'Grable & Lytton (1999) + DOSPERT Financial (2002) + ARAB (2026)';
 export const GL_MIN = 13;
 export const GL_MAX = 47;
 
@@ -346,6 +347,231 @@ export function scoreDospert(answers) {
     raw,
     min: DOSPERT_MIN,
     max: DOSPERT_MAX,
+    bandKey: band.key,
+    bandLabel: band.label,
+    normalized,
+    domains: domainList,
+    detail,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Test 3 (deep behavioral profile): ARAB — Advanced Risk Attitude & Behavioral Bias.
+// A scenario-based, 12-item instrument in four dimensions:
+//   loss_aversion, drawdown_behavior, overconfidence, risk_perception (3 items each).
+// It is designed to catch the gap between what an investor says and how they would
+// actually behave under losses and uncertainty. Scoring: each item 1-4 points,
+// raw 12-48, linear mapping to the 1-10 scale, plus per-dimension percentages.
+// ---------------------------------------------------------------------------
+
+export const ARAB_MIN = 12;
+export const ARAB_MAX = 48;
+
+export const ARAB_BANDS = [
+  { key: 'low', min: 12, max: 19, label: 'تحمل ریسک پایین' },
+  { key: 'below_average', min: 20, max: 24, label: 'کمی کمتر از متوسط' },
+  { key: 'average', min: 25, max: 30, label: 'متوسط' },
+  { key: 'above_average', min: 31, max: 37, label: 'بیشتر از متوسط' },
+  { key: 'high', min: 38, max: 48, label: 'تحمل ریسک بالا' },
+];
+
+export const ARAB_DOMAIN_LABELS = {
+  loss_aversion: 'واکنش به ضرر (تقارن سود و ضرر)',
+  drawdown_behavior: 'رفتار در افت‌های بازار',
+  overconfidence: 'اعتماد به نفس و واقع‌بینی نسبت به بازار',
+  risk_perception: 'ادراک عدم قطعیت و ریسک‌های ناشناخته',
+};
+
+export const ARAB_QUESTIONS = [
+  {
+    id: 1,
+    domain: 'loss_aversion',
+    text: '۱۰۰ میلیون تومان سرمایه شما ۲۰٪ افت کرده است. در عمل چه می‌کنید؟',
+    options: [
+      { key: 'a', text: 'فوری می‌فروشم تا بیشتر ضرر نکنم', points: 1 },
+      { key: 'b', text: 'بخش زیادی را می‌فروشم و نقد نگه می‌دارم', points: 2 },
+      { key: 'c', text: 'می‌مانم و بازار را دنبال می‌کنم', points: 3 },
+      { key: 'd', text: 'می‌مانم و با هدف بلندمدت، خرید پله‌ای هم انجام می‌دهم', points: 4 },
+    ],
+  },
+  {
+    id: 2,
+    domain: 'loss_aversion',
+    text: 'کدام جمله درباره ضرر و سود بیشتر شبیه شماست؟',
+    options: [
+      { key: 'a', text: 'چشم‌پوشی از یک ضرر، حتی کوچک، برایم بسیار سخت‌تر از چشم‌پوشی از یک سود هم‌اندازه است', points: 1 },
+      { key: 'b', text: 'ضرر برایم کمی سنگین‌تر از سود هم‌اندازه است', points: 2 },
+      { key: 'c', text: 'سود و ضرر هم‌اندازه را تقریباً برابر می‌بینم', points: 3 },
+      { key: 'd', text: 'برای رسیدن به سود بزرگ‌تر، پذیرش ضرر هم‌اندازه را عادی می‌دانم', points: 4 },
+    ],
+  },
+  {
+    id: 3,
+    domain: 'loss_aversion',
+    text: 'یک سرمایه‌گذاری ۱۰۰ میلیون تومانی با نوسان را در نظر بگیرید. کدام گزینه را انتخاب می‌کنید؟',
+    options: [
+      { key: 'a', text: 'سود قطعی ۵ میلیون تومان', points: 1 },
+      { key: 'b', text: '۵۰٪ سود ۱۰ میلیون تومان و ۵۰٪ بدون سود و ضرر', points: 2 },
+      { key: 'c', text: '۵۰٪ سود ۲۰ میلیون تومان و ۵۰٪ ضرر ۵ میلیون تومان', points: 3 },
+      { key: 'd', text: '۳۰٪ سود ۴۰ میلیون تومان و ۷۰٪ ضرر ۱۰ میلیون تومان', points: 4 },
+    ],
+  },
+  {
+    id: 4,
+    domain: 'drawdown_behavior',
+    text: 'بازار سهام ۳۰٪ ریزش کرده و سبد شما ۲۵٪ افت کرده است. واکنش واقعی شما چیست؟',
+    options: [
+      { key: 'a', text: 'کل سبد را می‌فروشم و نقد می‌کنم', points: 1 },
+      { key: 'b', text: 'بخش ریسکی را می‌فروشم و به صندوق درآمد ثابت می‌روم', points: 2 },
+      { key: 'c', text: 'صبر می‌کنم و دست به سبد نمی‌زنم', points: 3 },
+      { key: 'd', text: 'صبر می‌کنم و طبق برنامه، خرید پله‌ای را ادامه می‌دهم', points: 4 },
+    ],
+  },
+  {
+    id: 5,
+    domain: 'drawdown_behavior',
+    text: 'اگر سبد شما ۴۰٪ افت کند و دو سال طول بکشد تا به سود برگردد، چه می‌کنید؟',
+    options: [
+      { key: 'a', text: 'پیش از رسیدن زیان به ۱۰٪ خارج می‌شوم', points: 1 },
+      { key: 'b', text: 'در زیان ۲۰٪ خارج می‌شوم', points: 2 },
+      { key: 'c', text: 'تا بازگشت به سود صبر می‌کنم و در افت‌ها پله‌ای خرید می‌کنم', points: 3 },
+      { key: 'd', text: 'بدون تغییر نگه می‌دارم و در صورت امکان سرمایه بیشتری هم وارد می‌کنم', points: 4 },
+    ],
+  },
+  {
+    id: 6,
+    domain: 'drawdown_behavior',
+    text: 'نوسان سبد را چند وقت یک‌بار بررسی می‌کنید و چقدر بر تصمیم شما اثر می‌گذارد؟',
+    options: [
+      { key: 'a', text: 'هر روز بررسی می‌کنم و با افت‌های کوچک نگران می‌شوم', points: 1 },
+      { key: 'b', text: 'هفتگی بررسی می‌کنم و با افت‌ها کمی نگران می‌شوم', points: 2 },
+      { key: 'c', text: 'ماهانه بررسی می‌کنم و معمولاً تصمیمم را تغییر نمی‌دهم', points: 3 },
+      { key: 'd', text: 'به‌ندرت بررسی می‌کنم و برنامه بلندمدت را حفظ می‌کنم', points: 4 },
+    ],
+  },
+  {
+    id: 7,
+    domain: 'overconfidence',
+    text: 'توان خود را در پیش‌بینی آینده بازار چگونه می‌بینید؟',
+    options: [
+      { key: 'a', text: 'فکر می‌کنم تقریباً همیشه می‌توانم زمان مناسب خرید و فروش را تشخیص دهم', points: 1 },
+      { key: 'b', text: 'اغلب اوقات نظر من درست است', points: 2 },
+      { key: 'c', text: 'به‌اندازه دیگران احتمال خطا دارم', points: 3 },
+      { key: 'd', text: 'بازار را غیرقابل پیش‌بینی می‌دانم و بر تنوع و برنامه تکیه می‌کنم', points: 4 },
+    ],
+  },
+  {
+    id: 8,
+    domain: 'overconfidence',
+    text: 'اگر فرصت سرمایه‌گذاری خوبی در یک دارایی خاص پیدا کنید، چه سهمی از سبد را به آن می‌دهید؟',
+    options: [
+      { key: 'a', text: 'تا ۵۰٪ سبد', points: 1 },
+      { key: 'b', text: 'تا ۳۰٪ سبد', points: 2 },
+      { key: 'c', text: 'تا ۱۵٪ سبد', points: 3 },
+      { key: 'd', text: 'حداکثر ۵٪ تا ۱۰٪ سبد', points: 4 },
+    ],
+  },
+  {
+    id: 9,
+    domain: 'overconfidence',
+    text: 'تجربه و دانش مالی خود را چقدر ارزیابی می‌کنید؟',
+    options: [
+      { key: 'a', text: 'بسیار بالا؛ نیازی به مشاوره ندارم', points: 1 },
+      { key: 'b', text: 'نسبتاً بالا', points: 2 },
+      { key: 'c', text: 'متوسط؛ از مشاوره استفاده می‌کنم', points: 3 },
+      { key: 'd', text: 'محدود؛ برنامه‌ریزی حرفه‌ای را ضروری می‌دانم', points: 4 },
+    ],
+  },
+  {
+    id: 10,
+    domain: 'risk_perception',
+    text: 'چقدر با سرمایه‌گذاری در دارایی‌های تازه و کم‌شناخته راحت هستید؟',
+    options: [
+      { key: 'a', text: 'اصلاً؛ فقط دارایی‌های شناخته‌شده', points: 1 },
+      { key: 'b', text: 'کم', points: 2 },
+      { key: 'c', text: 'تا حدی', points: 3 },
+      { key: 'd', text: 'کاملاً، حتی با سهم کوچک و کنترل‌شده', points: 4 },
+    ],
+  },
+  {
+    id: 11,
+    domain: 'risk_perception',
+    text: 'سرمایه‌گذاری‌ای با پتانسیل سود ۵۰٪ وجود دارد، اما داده کافی برای تحلیل آن در دست نیست. چه می‌کنید؟',
+    options: [
+      { key: 'a', text: 'وارد نمی‌شوم', points: 1 },
+      { key: 'b', text: 'مبلغ بسیار کمی امتحان می‌کنم', points: 2 },
+      { key: 'c', text: 'مبلغ متوسطی اختصاص می‌دهم', points: 3 },
+      { key: 'd', text: 'بخش قابل توجهی از پول ریسک‌پذیر را می‌گذارم', points: 4 },
+    ],
+  },
+  {
+    id: 12,
+    domain: 'risk_perception',
+    text: 'کدام جمله درباره عدم قطعیت بازار بیشتر شبیه شماست؟',
+    options: [
+      { key: 'a', text: 'تا وقتی همه چیز قطعی نشود وارد نمی‌شوم', points: 1 },
+      { key: 'b', text: 'فقط با تحلیل دقیق و شرایط روشن وارد می‌شوم', points: 2 },
+      { key: 'c', text: 'با وجود عدم قطعیت، با مبلغ کنترل‌شده وارد می‌شوم', points: 3 },
+      { key: 'd', text: 'عدم قطعیت بخش طبیعی سرمایه‌گذاری است و فرصت می‌سازد', points: 4 },
+    ],
+  },
+];
+
+export function bandForArabNormalized(normalized) {
+  const n = Number(normalized) || 0;
+  // Cut-points follow the raw-score bands: 12-19, 20-24, 25-30, 31-37, 38-48.
+  if (n <= 2.75) return ARAB_BANDS[0];
+  if (n <= 4.0) return ARAB_BANDS[1];
+  if (n <= 5.5) return ARAB_BANDS[2];
+  if (n <= 7.25) return ARAB_BANDS[3];
+  return ARAB_BANDS[4];
+}
+
+/**
+ * Scores the 12 ARAB answers.
+ * @param {Record<string, string>} answers keys "1".."12", values "a".."d"
+ */
+export function scoreArab(answers) {
+  if (!answers || typeof answers !== 'object') {
+    throw new Error('پاسخ‌های تست سوم ریسک ناقص است.');
+  }
+  let raw = 0;
+  const domains = {};
+  const detail = [];
+
+  for (const q of ARAB_QUESTIONS) {
+    const ans = answers[String(q.id)] ?? answers[q.id];
+    const option = q.options.find((o) => o.key === ans);
+    if (!option) {
+      throw new Error(`پاسخ سوال ${q.id} تست سوم ریسک معتبر نیست.`);
+    }
+    const maxPoints = Math.max(...q.options.map((o) => o.points));
+    raw += option.points;
+    if (!domains[q.domain]) domains[q.domain] = { earned: 0, max: 0 };
+    domains[q.domain].earned += option.points;
+    domains[q.domain].max += maxPoints;
+    detail.push({ id: q.id, answer: option.key, points: option.points, maxPoints });
+  }
+
+  const normalized = Math.round((1 + ((raw - ARAB_MIN) / (ARAB_MAX - ARAB_MIN)) * 9) * 10) / 10;
+  const band = bandForArabNormalized(normalized);
+  const domainList = Object.keys(ARAB_DOMAIN_LABELS).map((key) => {
+    const d = domains[key] || { earned: 0, max: 0 };
+    const pct = d.max ? Math.round((d.earned / d.max) * 100) : 0;
+    return {
+      key,
+      label: ARAB_DOMAIN_LABELS[key],
+      earned: d.earned,
+      max: d.max,
+      pct,
+      score: Math.round(pct) / 10,
+    };
+  });
+
+  return {
+    raw,
+    min: ARAB_MIN,
+    max: ARAB_MAX,
     bandKey: band.key,
     bandLabel: band.label,
     normalized,

@@ -6,13 +6,13 @@
 // Overall score: 1 (lowest risk) to 10 (highest risk). See README / methodology for full rules.
 
 import { ageFromJalali, formatJalaliLong } from './jalaali.js';
-import { scoreGl, scoreDospert, TEST_VERSION, GL_VERSION, DOSPERT_VERSION } from './riskTest.js';
+import { scoreGl, scoreDospert, scoreArab, TEST_VERSION, GL_VERSION, DOSPERT_VERSION, ARAB_VERSION } from './riskTest.js';
 import { formatNumber, formatPercent } from './format.js';
 
-export { TEST_VERSION, GL_VERSION, DOSPERT_VERSION };
+export { TEST_VERSION, GL_VERSION, DOSPERT_VERSION, ARAB_VERSION };
 
 // Weight of each psychological instrument inside stage 2 (sum = 1).
-export const PSY_WEIGHTS = { gl: 0.6, dospert: 0.4 };
+export const PSY_WEIGHTS = { gl: 0.35, dospert: 0.25, arab: 0.4 };
 // If the two instruments disagree by more than this (on the 1-10 scale), the lower score dominates.
 export const PSY_INCONSISTENT_THRESHOLD = 2.5;
 
@@ -156,19 +156,30 @@ export function computeRiskAssessment(input, options = {}) {
     10,
   ));
 
-  // ----- Stage 2: psychological risk tolerance (two instruments) -----
+  // ----- Stage 2: psychological risk tolerance (three instruments) -----
   const gl = scoreGl(input.glAnswers);
   const dospert = scoreDospert(input.dospertAnswers);
-  const psyDiff = Math.abs(gl.normalized - dospert.normalized);
+  const arab = scoreArab(input.arabAnswers);
+  const psyScores = [
+    { key: 'gl', label: 'گریبل-لیتون', value: gl.normalized, weight: PSY_WEIGHTS.gl },
+    { key: 'dospert', label: 'DOSPERT', value: dospert.normalized, weight: PSY_WEIGHTS.dospert },
+    { key: 'arab', label: 'ARAB', value: arab.normalized, weight: PSY_WEIGHTS.arab },
+  ];
+  const psyValues = psyScores.map((s) => s.value);
+  const psyDiff = round1(Math.max(...psyValues) - Math.min(...psyValues));
   const psyCoherent = psyDiff <= PSY_INCONSISTENT_THRESHOLD;
   let toleranceRaw;
   let psyRule;
   if (psyCoherent) {
-    toleranceRaw = gl.normalized * PSY_WEIGHTS.gl + dospert.normalized * PSY_WEIGHTS.dospert;
-    psyRule = 'میانگین وزنی دو آزمون روان‌شناختی (گریبل-لیتون ۶۰٪ و DOSPERT ۴۰٪)';
+    toleranceRaw = psyScores.reduce((sum, s) => sum + s.value * s.weight, 0);
+    psyRule = 'میانگین وزنی سه آزمون روان‌شناختی (گریبل-لیتون ۳۵٪، DOSPERT ۲۵٪، ARAB عمیق ۴۰٪)';
   } else {
-    toleranceRaw = 0.7 * Math.min(gl.normalized, dospert.normalized) + 0.3 * Math.max(gl.normalized, dospert.normalized);
-    psyRule = 'ناهمخوانی دو آزمون روان‌شناختی: وزن ۷۰٪ برای نمره کمتر و ۳۰٪ برای نمره بیشتر';
+    const sorted = [...psyScores].sort((a, b) => a.value - b.value);
+    const lowest = sorted[0];
+    const others = sorted.slice(1);
+    const otherAvg = (others[0].value + others[1].value) / 2;
+    toleranceRaw = 0.6 * lowest.value + 0.4 * otherAvg;
+    psyRule = 'ناهمخوانی آزمون‌های روان‌شناختی: وزن ۶۰٪ برای کمترین نمره و ۴۰٪ برای میانگین دو آزمون دیگر';
   }
   const stage2 = {
     raw: gl.raw,
@@ -181,8 +192,9 @@ export function computeRiskAssessment(input, options = {}) {
     detail: gl.detail,
     gl,
     dospert,
+    arab,
     compositeRule: psyRule,
-    agreement: { diff: round1(psyDiff), coherent: psyCoherent, threshold: PSY_INCONSISTENT_THRESHOLD, weights: { ...PSY_WEIGHTS } },
+    agreement: { diff: psyDiff, coherent: psyCoherent, threshold: PSY_INCONSISTENT_THRESHOLD, weights: { ...PSY_WEIGHTS } },
   };
   const toleranceBand = bandForPsyNormalized(stage2.normalized);
 
@@ -225,6 +237,13 @@ export function computeRiskAssessment(input, options = {}) {
   const dospertGam = dospert.domains.find((d) => d.key === 'gambling');
   const dospertTraitText = `در آزمون رفتاری DOSPERT، گرایش به ریسک‌های سرمایه‌گذاری ${formatPercent(dospertInv?.pct || 0, 0)} و گرایش به شرط‌بندی/سفته‌بازی ${formatPercent(dospertGam?.pct || 0, 0)} از حداکثر است.${(dospertGam?.pct || 0) > (dospertInv?.pct || 0) + 15 ? ' گرایش به سفته‌بازی بیشتر از ریسک‌های سرمایه‌گذاری سازنده است؛ سقف‌گذاری دقیق دارایی‌های پرنوسان ضروری است.' : ''}`;
 
+  const arabDims = arab.domains || [];
+  const arabHigh = [...arabDims].sort((a, b) => b.pct - a.pct)[0] || { label: '—', pct: 0 };
+  const arabLow = [...arabDims].sort((a, b) => a.pct - b.pct)[0] || { label: '—', pct: 0 };
+  const arabDrawdown = arabDims.find((d) => d.key === 'drawdown_behavior');
+  const arabOverconf = arabDims.find((d) => d.key === 'overconfidence');
+  const arabTraitText = `در ارزیابی عمیق ARAB (۱۲ گویه سناریومحور)، قوی‌ترین بُعد «${arabHigh.label}» با ${formatPercent(arabHigh.pct, 0)} و ضعیف‌ترین بُعد «${arabLow.label}» با ${formatPercent(arabLow.pct, 0)} از حداکثر است. این آزمون رفتار واقعی سرمایه‌گذار را در ضرر، افت بازار، اعتماد بیش از حد و عدم قطعیت می‌سنجد تا فاصله میان آنچه می‌گوید و آنچه در عمل انجام می‌دهد آشکار شود.`;
+
   const traits = [
     { key: 'tolerance', label: 'تحمل ریسک روان‌شناختی', value: toleranceBand.label, text: TOLERANCE_TEXT[toleranceBand.key] || '' },
     { key: 'capacity', label: 'ظرفیت مالی تحمل ریسک', value: capacityLabel(capacityScore), text: capabilitiesText },
@@ -232,11 +251,18 @@ export function computeRiskAssessment(input, options = {}) {
     { key: 'horizon', label: 'افق سرمایه‌گذاری', value: horizonLabel, text: HORIZON_TEXT[input.horizon] || '' },
     { key: 'behavior', label: 'سبک رفتاری غالب', value: topDomain.label, text: BEHAVIOR_TEXT[topDomain.key] || '' },
     { key: 'dospert', label: 'گرایش رفتاری به ریسک مالی (DOSPERT)', value: dospert.bandLabel, text: dospertTraitText },
+    { key: 'arab', label: 'پروفایل عمیق رفتاری (ARAB)', value: arab.bandLabel, text: arabTraitText },
   ];
 
   const flags = [];
   if (!psyCoherent) {
-    flags.push({ level: 'warn', text: `نمره دو آزمون روان‌شناختی با هم فاصله دارند (گریبل-لیتون ${formatNumber(gl.normalized, 1)} و DOSPERT ${formatNumber(dospert.normalized, 1)} از ۱۰)؛ برای محاسبه تحمل روان‌شناختی، وزن بیشتری به نمره کمتر داده شد. بهتر است این تفاوت در گفت‌وگوی حضوری بررسی شود.` });
+    flags.push({ level: 'warn', text: `نمره آزمون‌های روان‌شناختی با هم فاصله دارند (گریبل-لیتون ${formatNumber(gl.normalized, 1)}، DOSPERT ${formatNumber(dospert.normalized, 1)} و ARAB ${formatNumber(arab.normalized, 1)} از ۱۰)؛ برای محاسبه تحمل روان‌شناختی، وزن بیشتری به کمترین نمره داده شد. بهتر است این تفاوت در گفت‌وگوی حضوری بررسی شود.` });
+  }
+  if (arabDrawdown && arabDrawdown.pct <= 40 && toleranceScore >= 6) {
+    flags.push({ level: 'warn', text: `در آزمون عمیق ARAB، رفتار در افت‌های بازار ضعیف (${formatPercent(arabDrawdown.pct, 0)}) است؛ احتمال فروش هیجانی در ریزش‌ها وجود دارد. سقف دارایی‌های پرنوسان باید محافظه‌کارانه‌تر و ورود پله‌ای باشد.` });
+  }
+  if (arabOverconf && arabOverconf.pct <= 40) {
+    flags.push({ level: 'warn', text: `در آزمون عمیق ARAB، اعتماد بیش از حد به پیش‌بینی بازار (${formatPercent(arabOverconf.pct, 0)}) دیده می‌شود؛ احتمال تمرکز بیش از حد روی یک دارایی یا نادیده گرفتن ریسک وجود دارد.` });
   }
   if (diff > 2) {
     if (toleranceScore > capacityScore) {
@@ -269,7 +295,7 @@ export function computeRiskAssessment(input, options = {}) {
 
   return {
     testVersion: TEST_VERSION,
-    testVersions: { gl: GL_VERSION, dospert: DOSPERT_VERSION },
+    testVersions: { gl: GL_VERSION, dospert: DOSPERT_VERSION, arab: ARAB_VERSION },
     completedAt: now.toISOString(),
     age,
     birthJalali: { jy: input.birthYear, jm: input.birthMonth, jd: input.birthDay },
